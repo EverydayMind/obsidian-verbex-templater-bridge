@@ -1,0 +1,10 @@
+{
+  "id": "verbex-templater-bridge",
+  "name": "Verbex Templater Bridge",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Gives the Verbex AI agent a guide to Templater templates and tp.* syntax. It runs no templates and offers no tools.",
+  "author": "everydaymind",
+  "authorUrl": "https://github.com/everydaymind",
+  "isDesktopOnly": false
+}

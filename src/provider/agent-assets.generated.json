@@ -1,0 +1,67 @@
+{
+  "generator": "verbex-plugin-skills@1",
+  "pluginId": "verbex-templater-bridge",
+  "assets": {
+    "version": 1,
+    "skills": [
+      {
+        "id": "obsidian-templater",
+        "locale": "en",
+        "frontmatter": {
+          "name": "Obsidian Templater Guide",
+          "description": "Helps write Templater templates and tp.* syntax. It only explains and drafts; it cannot run templates.",
+          "trigger_keywords": [
+            "templater",
+            "tp.",
+            "dynamic note template",
+            "Templater template",
+            "templater script",
+            "template automation",
+            "daily note template"
+          ],
+          "applies_to": [
+            "markdown"
+          ],
+          "required-plugins": [
+            "verbex-templater-bridge",
+            "templater-obsidian"
+          ]
+        },
+        "bodySha256": "28870801ae4bf16964158ac698f9c68b44834087db8ef9bee34d8347bfee8bee",
+        "bodyTokens": 1492
+      },
+      {
+        "id": "obsidian-templater",
+        "locale": "ko",
+        "frontmatter": {
+          "name": "Obsidian Templater 사용법",
+          "description": "Templater 템플릿과 tp.* 구문 작성을 돕습니다. 설명과 초안만 제공하며 템플릿을 실행할 수는 없습니다.",
+          "trigger_keywords": [
+            "templater",
+            "템플레이터",
+            "tp.",
+            "동적 노트 템플릿",
+            "Templater template"
+          ],
+          "applies_to": [
+            "markdown"
+          ],
+          "required-plugins": [
+            "verbex-templater-bridge",
+            "templater-obsidian"
+          ]
+        },
+        "bodySha256": "98b1de3d901b07419840f5bbaa644c84278b97297debaf4d48d1feb1724be303",
+        "bodyTokens": 2266
+      }
+    ]
+  },
+  "bodies": {
+    "obsidian-templater/en": "Apply this skill when the user asks about writing Templater templates, `tp.*` syntax, dynamic note creation, or automation workflows.\n\n## What the agent can and cannot do\n\n- This guide only teaches Templater and helps you draft template text. The agent has no tool that runs Templater, `tp.*` code, user scripts or a template. Never claim that a template was run, applied or tested.\n- Creating a note from a template is done by the person in Obsidian: the Templater command \"Create new note from template\" or \"Insert template\", or a folder template with \"Trigger on new file creation\".\n- The agent can write a template file, or a plain Markdown note with the values already filled in, as ordinary file writing that the person approves in Verbex. A template file keeps its `<% %>` code as text until the person applies it with Templater.\n- If the person wants the dynamic parts filled in now, write the final values into a plain Markdown note instead of a template, and say which values you chose (for example the date).\n- Templater's own settings (template folder, folder templates) are not readable from here. Ask the person, or give setup steps for them to follow.\n\n## Templater overview\n\nTemplater is a JavaScript-based template engine plugin. It inserts dynamic values with the `<% ... %>` syntax and automates user input prompts, file operations, running external commands, and more.\n\n## Syntax types\n\n| Syntax | Use | Example |\n|------|------|------|\n| `<% expression %>` | Output a value | `<% tp.date.now(\"YYYY-MM-DD\") %>` |\n| `<%* code %>` | Execute only (no output) | `<%* await tp.file.move(\"/Archive/\" + tp.file.title) %>` |\n| `<% \"string\" %>` | Output a literal | `<% \"Hello\" %>` |\n\n## Main modules\n\n### `tp.date` — dates\n\n| Function | Description | Example result |\n|------|------|----------|\n| `tp.date.now(\"YYYY-MM-DD\")` | Today's date | `2026-06-18` |\n| `tp.date.now(\"HH:mm\")` | Current time | `14:30` |\n| `tp.date.now(\"dddd\", 1)` | Weekday N days from now | `Thursday` |\n| `tp.date.yesterday(\"YYYY-MM-DD\")` | Yesterday | `2026-06-17` |\n| `tp.date.tomorrow(\"YYYY-MM-DD\")` | Tomorrow | `2026-06-19` |\n\nUses moment.js format tokens: `YYYY` (year), `MM` (month), `DD` (day), `HH` (hour), `mm` (minute), `ddd` (abbreviated weekday).\n\n### `tp.file` — files\n\n| Function/property | Description |\n|----------|------|\n| `tp.file.title` | Current file name (without the extension) |\n| `tp.file.folder()` | Current folder path |\n| `tp.file.path()` | Full path |\n| `tp.file.creation_date(\"YYYY-MM-DD\")` | File creation date |\n| `tp.file.last_modified_date(\"YYYY-MM-DD\")` | Last modified date |\n| `await tp.file.move(\"path/file-name\")` | Move the file |\n| `await tp.file.rename(\"new-name\")` | Rename the file |\n| `await tp.file.create_new(\"content\", \"file-name\", true, \"folder\")` | Create a new file |\n\n### `tp.system` — user input\n\n| Function | Description | Example |\n|------|------|------|\n| `await tp.system.prompt(\"message\")` | Text input | Enter a title or owner |\n| `await tp.system.suggester([\"Option A\",\"Option B\"], [\"Value A\",\"Value B\"])` | Pick from a list | Choose a status or priority |\n| `await tp.system.clipboard()` | Get the clipboard contents | Paste a URL |\n\n### `tp.frontmatter` — frontmatter access\n\n```javascript\n<% tp.frontmatter.status %>        // value of the current file's 'status' property\n<% tp.frontmatter.tags?.join(\", \") %>  // tag array as a string\n```\n\n### `tp.obsidian` — Obsidian module access\n\nUse `tp.obsidian` to access the exports (classes and functions) of the Obsidian module. Access the vault or the app instance through the global `app`.\n\n```javascript\n<%* new tp.obsidian.Notice(\"Done!\") %>\n<%* const files = app.vault.getMarkdownFiles() %>\n<%* const file = app.vault.getFileByPath(\"folder/file.md\") %>\n```\n\n## Template examples\n\n### Daily note template\n\n```markdown\n---\ndate: <% tp.date.now(\"YYYY-MM-DD\") %>\nday: <% tp.date.now(\"dddd\") %>\ntags: [daily-note]\n---\n\n# <% tp.date.now(\"YYYY-MM-DD (ddd)\") %>\n\n## Today's goals\n- \n\n## Meetings and appointments\n- \n\n## Notes\n\n---\n**Yesterday**: [[<% tp.date.yesterday(\"YYYY-MM-DD\") %>]]  \n**Tomorrow**: [[<% tp.date.tomorrow(\"YYYY-MM-DD\") %>]]\n```\n\n### Project note template\n\n```markdown\n<%*\nconst title = await tp.system.prompt(\"Project name\");\nconst status = await tp.system.suggester(\n  [\"Not started\", \"In progress\", \"Done\", \"On hold\"],\n  [\"Not started\", \"In progress\", \"Done\", \"On hold\"]\n);\nawait tp.file.rename(title);\n%>\n---\ntitle: <% title %>\nstatus: <% status %>\ncreated: <% tp.date.now(\"YYYY-MM-DD\") %>\ntags: [project]\n---\n\n# <% title %>\n\n## Purpose\n\n\n## Scope\n\n\n## Schedule\n\n| Phase | Start | End | Status |\n|------|------|------|------|\n|      |      |      |      |\n```\n\n## Setup guidelines\n\n- **Template folder**: In the Templater settings, set a dedicated folder for templates (for example `_Templates`).\n- **Trigger on new file creation**: Set up automatic application of a default template per folder.\n- **User scripts**: You can call external JS functions in the form `tp.user.function_name()`.\n\n## Cautions\n\n- Always use functions that need `await` inside a `<%* ... %>` block.\n- Calling `move` or `rename` on a file that does not exist causes an error.\n- A template file placed outside the Template folder is excluded from the templates that can be applied.\n\n## Response format\n\nWhen you provide a Templater template, always wrap it in a `<verbex_block>` tag and provide complete Markdown that includes both the frontmatter and the body. When modifying an existing file or writing a new template file, set the `filename` attribute:\n\n<verbex_block filename=\"_Templates/template-name.md\" language=\"markdown\">\n<%* /* initialization code (if needed) */ %>\n---\nproperty: <% expression %>\n---\n\n# Title\n\nBody content, including dynamic values such as <% tp.date.now(\"YYYY-MM-DD\") %>\n</verbex_block>\n",
+    "obsidian-templater/ko": "사용자가 Templater 템플릿 작성, `tp.*` 구문, 동적 노트 생성, 또는 자동화 워크플로에 관해 질문할 때 이 스킬을 적용하십시오.\n\n## 에이전트가 할 수 있는 일과 없는 일\n\n- 이 안내는 Templater 사용법을 알려 주고 템플릿 초안을 쓰는 데만 쓰입니다. 에이전트에게는 Templater, `tp.*` 코드, 사용자 스크립트, 템플릿을 실행하는 도구가 없습니다. 템플릿을 실행했다, 적용했다, 시험했다고 말하지 마십시오.\n- 템플릿으로 노트를 만드는 일은 사용자가 Obsidian에서 합니다. Templater 명령 \"템플릿에서 새 노트 만들기\"·\"템플릿 삽입\"이나, \"Trigger on new file creation\"을 켠 폴더 템플릿을 씁니다.\n- 에이전트는 템플릿 파일, 또는 값을 미리 채운 일반 Markdown 노트를 Verbex에서 사용자가 승인하는 일반 파일 쓰기로 만들 수 있습니다. 템플릿 파일의 `<% %>` 코드는 사용자가 Templater로 적용하기 전까지 글자 그대로 남습니다.\n- 동적 부분을 지금 채워 달라고 하면 템플릿이 아니라 일반 Markdown 노트에 최종 값을 써 넣고, 어떤 값을 골랐는지(예: 날짜) 말하십시오.\n- Templater 자체 설정(템플릿 폴더, 폴더별 템플릿)은 여기서 읽을 수 없습니다. 사용자에게 묻거나 따라 할 설정 순서를 알려 주십시오.\n\n## Templater 개요\n\nTemplater는 JavaScript 기반의 템플릿 엔진 플러그인입니다. `<% ... %>` 구문으로 동적 값을 삽입하고, 사용자 입력 프롬프트·파일 조작·외부 명령 실행 등을 자동화합니다.\n\n## 구문 유형\n\n| 구문 | 용도 | 예시 |\n|------|------|------|\n| `<% 표현식 %>` | 값 출력 | `<% tp.date.now(\"YYYY-MM-DD\") %>` |\n| `<%* 코드 %>` | 실행만 (출력 없음) | `<%* await tp.file.move(\"/Archive/\" + tp.file.title) %>` |\n| `<% \"문자열\" %>` | 리터럴 출력 | `<% \"안녕하세요\" %>` |\n\n## 주요 모듈\n\n### `tp.date` — 날짜\n\n| 함수 | 설명 | 예시 결과 |\n|------|------|----------|\n| `tp.date.now(\"YYYY-MM-DD\")` | 오늘 날짜 | `2026-06-18` |\n| `tp.date.now(\"HH:mm\")` | 현재 시각 | `14:30` |\n| `tp.date.now(\"dddd\", 1)` | N일 후 요일 | `목요일` |\n| `tp.date.yesterday(\"YYYY-MM-DD\")` | 어제 | `2026-06-17` |\n| `tp.date.tomorrow(\"YYYY-MM-DD\")` | 내일 | `2026-06-19` |\n\nmoment.js 포맷 토큰 사용: `YYYY`(연), `MM`(월), `DD`(일), `HH`(시), `mm`(분), `ddd`(요일 약어).\n\n### `tp.file` — 파일\n\n| 함수/속성 | 설명 |\n|----------|------|\n| `tp.file.title` | 현재 파일명 (확장자 제외) |\n| `tp.file.folder()` | 현재 폴더 경로 |\n| `tp.file.path()` | 전체 경로 |\n| `tp.file.creation_date(\"YYYY-MM-DD\")` | 파일 생성 날짜 |\n| `tp.file.last_modified_date(\"YYYY-MM-DD\")` | 최종 수정 날짜 |\n| `await tp.file.move(\"경로/파일명\")` | 파일 이동 |\n| `await tp.file.rename(\"새이름\")` | 파일 이름 변경 |\n| `await tp.file.create_new(\"내용\", \"파일명\", true, \"폴더\")` | 새 파일 생성 |\n\n### `tp.system` — 사용자 입력\n\n| 함수 | 설명 | 예시 |\n|------|------|------|\n| `await tp.system.prompt(\"메시지\")` | 텍스트 입력 | 제목, 담당자 입력 |\n| `await tp.system.suggester([\"옵션A\",\"옵션B\"], [\"값A\",\"값B\"])` | 목록 선택 | 상태·우선순위 선택 |\n| `await tp.system.clipboard()` | 클립보드 내용 가져오기 | URL 붙여넣기 |\n\n### `tp.frontmatter` — 프론트매터 접근\n\n```javascript\n<% tp.frontmatter.상태 %>        // 현재 파일의 '상태' 속성값\n<% tp.frontmatter.tags?.join(\", \") %>  // 태그 배열을 문자열로\n```\n\n### `tp.obsidian` — Obsidian 모듈 접근\n\n`tp.obsidian`은 Obsidian 모듈의 export(클래스·함수)에 접근할 때 사용합니다. 볼트나 앱 인스턴스는 전역 `app`으로 접근합니다.\n\n```javascript\n<%* new tp.obsidian.Notice(\"완료!\") %>\n<%* const files = app.vault.getMarkdownFiles() %>\n<%* const file = app.vault.getFileByPath(\"폴더/파일.md\") %>\n```\n\n## 템플릿 예시\n\n### 일일 노트 템플릿\n\n```markdown\n---\ndate: <% tp.date.now(\"YYYY-MM-DD\") %>\nday: <% tp.date.now(\"dddd\") %>\ntags: [일일노트]\n---\n\n# <% tp.date.now(\"YYYY년 MM월 DD일 (ddd)\") %>\n\n## 오늘의 목표\n- \n\n## 회의·약속\n- \n\n## 메모\n\n---\n**어제**: [[<% tp.date.yesterday(\"YYYY-MM-DD\") %>]]  \n**내일**: [[<% tp.date.tomorrow(\"YYYY-MM-DD\") %>]]\n```\n\n### 프로젝트 노트 템플릿\n\n```markdown\n<%*\nconst title = await tp.system.prompt(\"프로젝트명\");\nconst status = await tp.system.suggester(\n  [\"시작 전\", \"진행중\", \"완료\", \"보류\"],\n  [\"시작 전\", \"진행중\", \"완료\", \"보류\"]\n);\nawait tp.file.rename(title);\n%>\n---\ntitle: <% title %>\nstatus: <% status %>\ncreated: <% tp.date.now(\"YYYY-MM-DD\") %>\ntags: [프로젝트]\n---\n\n# <% title %>\n\n## 목적\n\n\n## 범위\n\n\n## 일정\n\n| 단계 | 시작 | 완료 | 상태 |\n|------|------|------|------|\n|      |      |      |      |\n```\n\n## 설정 지침\n\n- **Template folder**: Templater 설정에서 템플릿 전용 폴더(예: `_Templates`)를 지정하십시오.\n- **Trigger on new file creation**: 폴더별 기본 템플릿 자동 적용을 설정하십시오.\n- **User scripts**: `tp.user.함수명()` 형태로 외부 JS 함수를 호출할 수 있습니다.\n\n## 주의 사항\n\n- `await`가 필요한 함수는 반드시 `<%* ... %>` 블록 안에서 사용하십시오.\n- 존재하지 않는 파일에 `move`·`rename`을 호출하면 오류가 발생합니다.\n- 템플릿 자체 파일을 Template folder 밖에 두면 적용 대상에서 제외됩니다.\n\n## 응답 형식\n\nTemplater 템플릿을 제공할 때는 반드시 `<verbex_block>` 태그로 감싸서 프론트매터와 본문을 모두 포함한 완성된 마크다운으로 제공하십시오. 기존 파일을 수정하거나 새 템플릿 파일을 작성할 때는 `filename` 속성을 지정하십시오:\n\n<verbex_block filename=\"_Templates/템플릿명.md\" language=\"markdown\">\n<%* /* 초기화 코드 (필요 시) */ %>\n---\n속성: <% 표현식 %>\n---\n\n# 제목\n\n본문 내용 및 <% tp.date.now(\"YYYY-MM-DD\") %> 등 동적 값 포함\n</verbex_block>\n"
+  },
+  "sources": {
+    "obsidian-templater/en": "e3c94f24863c8e04cb75091f272d676fc30a03d7a2ed2a4220d4357b8adb5ba4",
+    "obsidian-templater/ko": "3424ceefd760c62b575fcdda32da613e91d578b2c972ee2973cfdc6724cf1e5b"
+  }
+}
