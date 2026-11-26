@@ -13,11 +13,7 @@ export function obsidianLocale(): 'ko' | 'en' {
   try {
     return pickLocale(getLanguage())
   } catch {
-    try {
-      return pickLocale(window.localStorage.getItem('language'))
-    } catch {
-      return 'en'
-    }
+    return 'en'
   }
 }
 
