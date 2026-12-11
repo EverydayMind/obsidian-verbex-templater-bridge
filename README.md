@@ -7,7 +7,7 @@ It is a small Skill-only provider for the agentinterop protocol (v1). It has no 
 ## Requirements
 
 - **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers nothing and shows one notice per session when an older Verbex is enabled: "Verbex Templater Bridge needs a newer Verbex."
-- **Templater** (`templater-obsidian`) enabled. The Skill declares it as required, so Verbex uses the guide only while Templater is enabled.
+- **Templater** (`templater-obsidian`) enabled. The Skill declares it as required, so Verbex uses the guide only while Templater is enabled. The `tp.*` functions the guide names were checked against Templater 2.27.0.
 
 ## What it adds to Verbex
 
