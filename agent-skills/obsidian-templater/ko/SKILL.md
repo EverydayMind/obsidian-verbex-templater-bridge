@@ -48,12 +48,14 @@ moment.js 포맷 토큰 사용: `YYYY`(연), `MM`(월), `DD`(일), `HH`(시), `m
 |----------|------|
 | `tp.file.title` | 현재 파일명 (확장자 제외) |
 | `tp.file.folder()` | 현재 폴더 경로 |
-| `tp.file.path()` | 전체 경로 |
+| `tp.file.path(true)` | 볼트 상대 경로 |
 | `tp.file.creation_date("YYYY-MM-DD")` | 파일 생성 날짜 |
 | `tp.file.last_modified_date("YYYY-MM-DD")` | 최종 수정 날짜 |
 | `await tp.file.move("경로/파일명")` | 파일 이동 |
 | `await tp.file.rename("새이름")` | 파일 이름 변경 |
 | `await tp.file.create_new("내용", "파일명", true, "폴더")` | 새 파일 생성 |
+
+`tp.file.path()`는 OS 절대 경로를 반환하고, `tp.file.path(true)`는 볼트 상대 경로를 반환합니다.
 
 ### `tp.system` — 사용자 입력
 
@@ -108,6 +110,8 @@ tags: [일일노트]
 
 ### 프로젝트 노트 템플릿
 
+실행 블록 뒤의 `-%>`가 줄바꿈을 제거하여 실행 결과가 프론트매터의 `---`로 시작합니다.
+
 ```markdown
 <%*
 const title = await tp.system.prompt("프로젝트명");
@@ -116,7 +120,7 @@ const status = await tp.system.suggester(
   ["시작 전", "진행중", "완료", "보류"]
 );
 await tp.file.rename(title);
-%>
+-%>
 ---
 title: <% title %>
 status: <% status %>
@@ -155,8 +159,10 @@ tags: [프로젝트]
 
 Templater 템플릿을 제공할 때는 반드시 `<verbex_block>` 태그로 감싸서 프론트매터와 본문을 모두 포함한 완성된 마크다운으로 제공하십시오. 기존 파일을 수정하거나 새 템플릿 파일을 작성할 때는 `filename` 속성을 지정하십시오:
 
+`_Templates`는 예시이며 사용자가 Templater에서 설정한 템플릿 폴더를 사용하십시오. 실행 블록 뒤의 `-%>`가 줄바꿈을 제거하여 실행 결과가 프론트매터의 `---`로 시작합니다.
+
 <verbex_block filename="_Templates/템플릿명.md" language="markdown">
-<%* /* 초기화 코드 (필요 시) */ %>
+<%* /* 초기화 코드 (필요 시) */ -%>
 ---
 속성: <% 표현식 %>
 ---

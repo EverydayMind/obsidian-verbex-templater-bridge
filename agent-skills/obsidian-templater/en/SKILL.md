@@ -48,12 +48,14 @@ Uses moment.js format tokens: `YYYY` (year), `MM` (month), `DD` (day), `HH` (hou
 |----------|------|
 | `tp.file.title` | Current file name (without the extension) |
 | `tp.file.folder()` | Current folder path |
-| `tp.file.path()` | Full path |
+| `tp.file.path(true)` | Vault-relative path |
 | `tp.file.creation_date("YYYY-MM-DD")` | File creation date |
 | `tp.file.last_modified_date("YYYY-MM-DD")` | Last modified date |
 | `await tp.file.move("path/file-name")` | Move the file |
 | `await tp.file.rename("new-name")` | Rename the file |
 | `await tp.file.create_new("content", "file-name", true, "folder")` | Create a new file |
+
+`tp.file.path()` returns the OS absolute path, while `tp.file.path(true)` returns the vault-relative path.
 
 ### `tp.system` — user input
 
@@ -108,6 +110,8 @@ tags: [daily-note]
 
 ### Project note template
 
+The `-%>` removes the newline after the execution block so the rendered note starts with `---` for frontmatter.
+
 ```markdown
 <%*
 const title = await tp.system.prompt("Project name");
@@ -116,7 +120,7 @@ const status = await tp.system.suggester(
   ["Not started", "In progress", "Done", "On hold"]
 );
 await tp.file.rename(title);
-%>
+-%>
 ---
 title: <% title %>
 status: <% status %>
@@ -155,8 +159,10 @@ tags: [project]
 
 When you provide a Templater template, always wrap it in a `<verbex_block>` tag and provide complete Markdown that includes both the frontmatter and the body. When modifying an existing file or writing a new template file, set the `filename` attribute:
 
+`_Templates` is an example; use the template folder configured by the person in Templater. The `-%>` removes the newline after the execution block so the rendered note starts with `---` for frontmatter.
+
 <verbex_block filename="_Templates/template-name.md" language="markdown">
-<%* /* initialization code (if needed) */ %>
+<%* /* initialization code (if needed) */ -%>
 ---
 property: <% expression %>
 ---
