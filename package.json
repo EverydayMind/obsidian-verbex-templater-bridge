@@ -1,6 +1,6 @@
 {
   "name": "verbex-templater-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Skill-only Templater guide provider for the Verbex AI agent (agentinterop v1)",
   "private": true,
   "type": "module",
