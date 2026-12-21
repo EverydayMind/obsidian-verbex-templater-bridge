@@ -4,7 +4,8 @@ import type { FileEntry } from '../src/templater/paths'
 import { cleanPath, isInside, quote } from '../src/templater/paths'
 import { readEnvironment } from '../src/templater/environment'
 import { overviewText } from '../src/templater/overview'
-import { describeAction, MAX_REPORT_CHARS } from '../src/templater/report'
+import { describeAction, MAX_REPORT_CHARS, reportText } from '../src/templater/report'
+import { cursorStops } from '../src/templater/cursors'
 import { checkTemplateTool, ToolError, type ToolPorts } from '../src/templater/tools'
 import type { MomentFactory } from '../src/templater/values'
 
@@ -33,6 +34,48 @@ const ports = (over: Partial<ToolPorts> = {}): ToolPorts => ({
 const setup = (local: Record<string, unknown> | null = {}, over = {}) => readEnvironment(app(local, over), entries.map((f) => f.path))
 const run = (args: unknown, over: Partial<ToolPorts> = {}) => checkTemplateTool(ports(over), setup(), args)
 const failure = async (args: unknown) => { try { await run(args) } catch (error) { return error as ToolError } throw new Error('expected an error') }
+
+describe('cursor stops', () => {
+  it('reports the interview in jump order and explains each setting', () => {
+    const template = ['# 회의', '', '', '', '', '', '', '', '', '## 1. 면담 개요', '', '- 대상: <% tp.file.cursor(0) %>', '', '', '## 2. 면담 요지', '<% tp.file.cursor(1) %>', '', '## 3. 후속 조치', '<% tp.file.cursor(2) %>'].join('\n')
+    const lines = cursorStops(template, true)
+    expect(lines.join('\n')).toBe([
+      'Cursor stops, in the order Templater goes to them (lowest number first; marks with the same number get a cursor each at the same time):',
+      '1. line 12 tp.file.cursor(0): under "## 1. 면담 개요", after "- 대상:"',
+      '2. line 16 tp.file.cursor(1): under "## 2. 면담 요지"',
+      '3. line 19 tp.file.cursor(2): under "## 3. 후속 조치"',
+      '"Automatic jump to cursor" is on: after the template runs, the cursor goes to stop 1.',
+    ].join('\n'))
+    expect(cursorStops(template, false).at(-1)).toBe('"Automatic jump to cursor" is off: the marks stay in the new note as text until the user runs "Templater: Jump to next cursor location", which goes to stop 1 first.')
+    expect(cursorStops(template, undefined).at(-1)).toBe('Whether the cursor goes to stop 1 by itself depends on "Automatic jump to cursor", which could not be read.')
+  })
+  it('repeats the engine selection for empty, equal, negative and decimal orders', () => {
+    const template = ['<% tp.file.cursor() %>', '<% tp.file.cursor(0) %>', '<% tp.file.cursor() %>', '<% tp.file.cursor(1) %>', '<% tp.file.cursor(1.0) %>', '<% tp.file.cursor(-2.5) %>', '<% tp.file.cursor(01) %>'].join('\n')
+    expect(cursorStops(template, true).slice(1, -1)).toEqual([
+      '1. line 6 tp.file.cursor(-2.5): before any heading',
+      '2. line 1 tp.file.cursor(): before any heading',
+      '3. line 2 tp.file.cursor(0): before any heading',
+      '4. line 3 tp.file.cursor(): before any heading',
+      '5. line 4 tp.file.cursor(1): before any heading',
+      '5. line 5 tp.file.cursor(1.0): before any heading',
+      '5. line 7 tp.file.cursor(01): before any heading',
+    ])
+  })
+  it('ignores other forms and headings in frontmatter and fenced blocks', () => {
+    const template = ['---', '# front', '---', '<% tp.file.cursor(0) %>', '# real', '```', '# hidden', '```', '~~~', '# hidden too', '~~~', '<%* tp.file.cursor(2) %>', '<%* tR += "tp.file.cursor(3)" %>', '<% tp.file.cursor(n) %>', '<%+ tp.file.cursor(4) %>', '<%- tp.file.cursor(5) -%>'].join('\n')
+    expect(cursorStops(template, true).slice(1, -1)).toEqual(['1. line 4 tp.file.cursor(0): before any heading', '2. line 16 tp.file.cursor(5): under "# real"'])
+    expect(cursorStops('<% tp.file.cursor(n) %>', true)).toEqual([])
+  })
+  it('limits marks and drops them with actions in the length fallback', () => {
+    const template = Array.from({ length: 14 }, (_, i) => `<% tp.file.cursor(${i}) %>`).join('\n')
+    expect(cursorStops(template, true)).toContain('- and 2 more')
+    const context = { path: 'x.md', text: template, draft: false, saved: true, setup: setup(), now: 'now' }
+    const report = { problems: [], actions: Array.from({ length: 500 }, (_, i) => ({ type: 'unreadable_code', line: i + 1 })), values: [] }
+    const result = reportText(report, context)
+    expect(result).toContain('What it does and its values left out')
+    expect(result).not.toContain('Cursor stops,')
+  })
+})
 
 describe('paths', () => {
   it('cleans what a model may write and never matches a sibling folder', () => {
@@ -206,7 +249,9 @@ describe('templater_overview', () => {
     expect(text).toContain('tp.user.push')
     expect(text).not.toContain('SECRET')
     expect(text).toContain('creation"): on.')
-    expect(text).toContain('is run the moment it is created, also a note you create. In a note that only shows code examples, write each expression without the <% and %> tags')
+    expect(text).toContain('an empty tag becomes the word "undefined". In a note that only shows code examples, write each expression without its tags')
+    expect(text).toContain('do not write the tag marks themselves anywhere in that note, also not in a sentence about them. Tell the user why in the chat.')
+    expect(overviewText(setup({ trigger_on_file_creation: true }, { only_trigger_for_matching_files: true }), entries)).toContain('Only new notes that match a rule are processed.')
     expect(text).toContain('"회의" -> "템플릿/없음.md" (file not found)')
     expect(text).toContain('Templates (4), names already in use:\n- 템플릿/간단.md')
     expect(reads).toEqual([])

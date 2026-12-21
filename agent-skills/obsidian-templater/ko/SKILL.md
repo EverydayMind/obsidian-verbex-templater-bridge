@@ -21,7 +21,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | 템플릿을 점검해 줘, 써도 괜찮아? | 검사 도구의 결과로 답한다. 인터넷에 요청을 보내거나, 다른 노트를 바꾸거나, 명령을 실행하는 템플릿은 코드에 틀린 곳이 없어도 꼭 알린다. 고치라고 하지 않았으면 파일을 바꾸지 않는다. |
 | 어떤 템플릿이 있어?, 설정이 어떻게 돼 있어? | `templater_overview`로 본 지금 상태로 답한다. 노트에 적힌 목록은 옛것일 수 있다. |
 | 여러 노트를 한꺼번에 바꿔 줘 | 템플릿 코드로 할 수 있다(`app.fileManager.processFrontMatter`, `app.vault.process`). 되돌리기 어렵다는 위험을 먼저 말하고, 폴더 하나로 좁혀 백업한 뒤 하도록 권하고, 어느 폴더에 무엇을 넣을지 묻는다. |
-| 코드 예시를 모은 노트를 만들어 줘 | 먼저 `templater_overview`로 새 노트 자동 실행을 본다. 꺼져 있으면(off) 예시를 `<% %>`까지 그대로 적는다. 켜져 있으면(on) 만드는 순간 예시가 실행되므로, 태그를 빼고 식만 적고 왜 뺐는지 말한다. |
+| 코드 예시를 모은 노트를 만들어 줘 | 먼저 `templater_overview`로 새 노트 자동 실행을 본다. 꺼져 있으면(off) 예시를 `<% %>`까지 그대로 적는다. 켜져 있으면(on) 만드는 순간 예시가 실행되므로, 태그를 빼고 식만 적는다. 태그 기호는 노트의 문장에도 쓰지 않는다(빈 태그도 실행되어 "undefined"가 된다). 왜 뺐는지는 채팅에서 말한다. |
 | 사용자 함수(`tp.user`)를 만들어 줘 | `templater_overview`로 스크립트 폴더를 확인한다. `.js` 파일은 여기서 저장할 수 없으므로 함수 코드를 채팅에 보이고 `그 폴더/이름.js`로 저장해 달라고 한다. 그 함수를 쓰는 템플릿은 파일로 저장한다. |
 | 노트를 열 때마다 새로 계산되는 값을 보여 줘 | `<%+ 식 %>`를 알려 준다. 사용자가 그 노트에 직접 써 넣으면 읽기 보기로 볼 때마다 계산되고, 켜야 할 설정은 없다고 말한다. 템플릿으로는 넣을 수 없고(`NaN`이 된다) 더 관리되지 않는 기능이라는 한계도 말한다. |
 | 코드 한 줄, 쓰는 방법, 설명 | 채팅으로 답한다. 파일을 만들지 않는다. |
@@ -60,7 +60,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | `await tp.file.rename("새 이름")` | 이름만 바꾼다. `.md`를 붙이지 않는다. 이름에 `\ / : * ? " < > \|`를 쓸 수 없으므로 시각은 `HHmm`으로 쓴다 |
 | `await tp.file.move("폴더/새 이름")` | 옮기면서 이름도 바꾼다. `.md`를 붙이지 않는다. `rename`을 따로 부를 필요가 없다 |
 | `await tp.file.include("[[노트]]")` | 다른 노트나 템플릿의 내용을 넣는다. `[[ ]]`로 쓴다 |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 번호가 가장 작은 자리로 먼저 간다(0이 1보다 먼저). 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
 | `await tp.system.prompt("질문", "기본값")` | 글자를 묻는다 |
 | `await tp.system.suggester(["보일 말"], ["넣을 값"])` | 목록에서 고르게 한다 |
 | `await tp.system.clipboard()` | 클립보드 내용 |

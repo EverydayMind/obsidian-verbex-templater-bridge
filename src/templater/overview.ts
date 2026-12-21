@@ -45,7 +45,7 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
     lines.push(
       setup.onlyMatching && setup.mode !== 'none'
         ? 'Only new notes that match a rule are processed.'
-        : 'A new note outside the template folder that contains <% %> code is run the moment it is created, also a note you create. In a note that only shows code examples, write each expression without the <% and %> tags, for example tp.date.now("YYYY-MM-DD"), and tell the user why.',
+        : 'A new note outside the template folder that contains Templater tags is run the moment it is created, also a note you create; an empty tag becomes the word "undefined". In a note that only shows code examples, write each expression without its tags, for example tp.date.now("YYYY-MM-DD"), and do not write the tag marks themselves anywhere in that note, also not in a sentence about them. Tell the user why in the chat.',
     )
     if (setup.ignored?.length) lines.push(`"Excluded folders": ${list(setup.ignored.map((r) => String(r.folder)))}.`)
   }

@@ -1,5 +1,6 @@
 import type { Action, Problem, Report } from './check'
 import type { Setup } from './environment'
+import { cursorStops } from './cursors'
 import { isInside, quote } from './paths'
 
 export const MAX_REPORT_CHARS = 12_000
@@ -89,9 +90,10 @@ export function reportText(report: Report, context: ReportContext): string {
   const fix = context.draft ? 'Fix these lines in the draft and check it again before saving.' : 'To fix the file, change these lines with replace_in_file, then check again.'
   const end = problems.length ? [fix] : []
   const build = (...parts: string[][]) => [...sections, ...parts, end].flat().join('\n')
-  const full = build(actions, values)
+  const cursors = cursorStops(context.text, setup.jump)
+  const full = build(actions, cursors, values)
   if (full.length <= MAX_REPORT_CHARS) return full
-  const noValues = build(actions, ['(Values left out: the result is too long.)'])
+  const noValues = build(actions, cursors, ['(Values left out: the result is too long.)'])
   if (noValues.length <= MAX_REPORT_CHARS) return noValues
   const noActions = build(['(What it does and its values left out: the result is too long.)'])
   if (noActions.length <= MAX_REPORT_CHARS) return noActions
