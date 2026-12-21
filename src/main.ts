@@ -1,6 +1,7 @@
-import { Notice, Plugin, getLanguage } from 'obsidian'
+import { Notice, Plugin, TFile, TFolder, getLanguage, moment } from 'obsidian'
 import { createBridgeRuntime, type BridgeRuntime } from './provider/provider'
-import { hostSupport, pickLocale, verbexNeedsUpdate } from './provider/hostSupport'
+import { hostSupport, pickLocale, pluginEnabled, supportsContract, verbexNeedsUpdate } from './provider/hostSupport'
+import type { MomentFactory } from './templater/values'
 import { AGENT_CAPABILITY_PROVIDER, PROVIDERS_CHANGED_EVENT } from './provider/protocol'
 import { BridgeSettingTab } from './settings/settingTab'
 
@@ -25,7 +26,25 @@ export default class VerbexTemplaterBridge extends Plugin {
 
   override async onload(): Promise<void> {
     const app = this.app
-    this.runtime = createBridgeRuntime({ hostSupported: () => hostSupport(app) === 'supported' }, this.manifest.version)
+    this.runtime = createBridgeRuntime({
+      hostSupported: () => hostSupport(app) === 'supported',
+      savedNoteHintSupported: () => supportsContract(app, 'saved-note-hint-v1'),
+      templaterEnabled: () => pluginEnabled(app, 'templater-obsidian'),
+      locale: obsidianLocale,
+      tools: {
+        app,
+        files: () => app.vault.getAllLoadedFiles().filter(f => f instanceof TFile || f instanceof TFolder).map(f => ({ path: f.path, folder: f instanceof TFolder })),
+        read: async path => {
+          const file = app.vault.getAbstractFileByPath(path)
+          if (!(file instanceof TFile)) throw new Error('File disappeared')
+          return app.vault.cachedRead(file)
+        },
+        // Templates run as functions of this window, so a name they may use without declaring it is one the window has.
+        isGlobal: (name) => name in window,
+        resolve: (link, path) => !!app.metadataCache.getFirstLinkpathDest(link, path),
+        moment: moment as unknown as MomentFactory,
+      },
+    }, this.manifest.version)
     // A plain data property on the plugin instance: the host reads it without running plugin code.
     Object.defineProperty(this, AGENT_CAPABILITY_PROVIDER, {
       value: this.runtime.provider,

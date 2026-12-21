@@ -1,0 +1,419 @@
+{
+ "templater": "2.27.0",
+ "locale": "ko",
+ "now": "2026-12-22T01:00:00",
+ "note": "_probe/2026-12-21.md",
+ "frontmatter": {
+  "status": "진행",
+  "tags": [
+   "가",
+   "나"
+  ]
+ },
+ "cases": [
+  {
+   "id": "now",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\") %>",
+   "result": "2026-12-22",
+   "expect": []
+  },
+  {
+   "id": "today",
+   "template": "<% tp.date.today() %>",
+   "result": "ERR tp.date.today is not a function",
+   "expect": [
+    "unknown_member"
+   ]
+  },
+  {
+   "id": "name",
+   "template": "<% tp.file.name %>",
+   "result": "undefined",
+   "expect": [
+    "undefined_member"
+   ]
+  },
+  {
+   "id": "title",
+   "template": "<% tp.file.title %>",
+   "result": "2026-12-21",
+   "expect": []
+  },
+  {
+   "id": "titleCall",
+   "template": "<% tp.file.title() %>",
+   "result": "ERR tp.file.title is not a function",
+   "expect": [
+    "not_a_function"
+   ]
+  },
+  {
+   "id": "promptNoAwait",
+   "template": "A <% tp.system.prompt(\"출장지\") %> B",
+   "result": "A PROMPT[출장지] B",
+   "expect": []
+  },
+  {
+   "id": "promptAwait",
+   "template": "A <% await tp.system.prompt(\"출장지\") %> B",
+   "result": "A PROMPT[출장지] B",
+   "expect": []
+  },
+  {
+   "id": "execNoAwait",
+   "template": "<%* const x = tp.system.prompt(\"a\") -%>\n값: <% x %>",
+   "result": "값: PROMPT[a]",
+   "expect": []
+  },
+  {
+   "id": "execAwait",
+   "template": "<%* const x = await tp.system.prompt(\"a\") -%>\n값: <% x %>",
+   "result": "값: PROMPT[a]",
+   "expect": []
+  },
+  {
+   "id": "fmBlank",
+   "template": "<%* const x = 1; %>\n---\na: 1\n---\n본문",
+   "result": "\n---\na: 1\n---\n본문",
+   "expect": [
+    "frontmatter_not_first"
+   ]
+  },
+  {
+   "id": "fmDash",
+   "template": "<%* const x = 1; -%>\n---\na: 1\n---\n본문",
+   "result": "---\na: 1\n---\n본문",
+   "expect": []
+  },
+  {
+   "id": "fmUnder",
+   "template": "<%* const x = 1; _%>\n\n\n---\na: 1\n---",
+   "result": "---\na: 1\n---",
+   "expect": []
+  },
+  {
+   "id": "unclosed",
+   "template": "# 제목\n<% tp.date.now(\"YYYY\") \n본문",
+   "result": "ERR Missing closing command tag at line 2 col 2:\n\n<% tp.date.now(\"YYYY\") \n ^",
+   "expect": [
+    "unclosed_tag"
+   ]
+  },
+  {
+   "id": "unclosedThen",
+   "template": "<% tp.date.now(\"YYYY\") \n본문 <% tp.file.title %>",
+   "result": "ERR Template syntax error: missing ) after argument list",
+   "expect": [
+    "unclosed_tag"
+   ]
+  },
+  {
+   "id": "weekdayMon",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD ddd\", 1) %>",
+   "result": "2026-12-21 월",
+   "expect": []
+  },
+  {
+   "id": "weekdayFri",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD ddd\", 5) %>",
+   "result": "2026-12-25 금",
+   "expect": []
+  },
+  {
+   "id": "weekdaySun",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD ddd\", 0) %>",
+   "result": "2026-12-20 일",
+   "expect": []
+  },
+  {
+   "id": "weekdayNext",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD ddd\", 8) %>",
+   "result": "2026-12-28 월",
+   "expect": []
+  },
+  {
+   "id": "ref",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", -1, tp.file.title, \"YYYY-MM-DD\") %>",
+   "result": "2026-12-20",
+   "expect": []
+  },
+  {
+   "id": "p1m",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", \"P1M\") %>",
+   "result": "2027-01-22",
+   "expect": []
+  },
+  {
+   "id": "p1w",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", \"P1W\") %>",
+   "result": "2026-12-29",
+   "expect": []
+  },
+  {
+   "id": "koFormat",
+   "template": "<% tp.date.now(\"YYYY년 M월 D일 (ddd)\") %>",
+   "result": "2026년 12월 22일 (화)",
+   "expect": []
+  },
+  {
+   "id": "koFormatDd",
+   "template": "<% tp.date.now(\"M월 D일 dddd\") %>",
+   "result": "12월 22일 화요일",
+   "expect": []
+  },
+  {
+   "id": "week",
+   "template": "<% tp.date.now(\"GGGG-[W]WW\") %>",
+   "result": "2026-W52",
+   "expect": []
+  },
+  {
+   "id": "weekKo",
+   "template": "<% tp.date.now(\"w주차\") %>",
+   "result": "52주차",
+   "expect": []
+  },
+  {
+   "id": "quarter",
+   "template": "<% tp.date.now(\"Q분기\") %>",
+   "result": "4분기",
+   "expect": []
+  },
+  {
+   "id": "folder",
+   "template": "<% tp.file.folder() %>",
+   "result": "_probe",
+   "expect": []
+  },
+  {
+   "id": "folderAbs",
+   "template": "<% tp.file.folder(true) %>",
+   "result": "_probe",
+   "expect": []
+  },
+  {
+   "id": "path",
+   "template": "<% tp.file.path(true) %>",
+   "result": "_probe/2026-12-21.md",
+   "expect": []
+  },
+  {
+   "id": "creation",
+   "template": "<% tp.file.creation_date(\"YYYY-MM-DD\") %>",
+   "result": "2026-12-22",
+   "expect": []
+  },
+  {
+   "id": "fm",
+   "template": "<% tp.frontmatter.status %>",
+   "result": "진행",
+   "expect": []
+  },
+  {
+   "id": "fmTags",
+   "template": "<% tp.frontmatter.tags?.join(\", \") %>",
+   "result": "가, 나",
+   "expect": []
+  },
+  {
+   "id": "fmMissing",
+   "template": "[<% tp.frontmatter.none %>]",
+   "result": "[undefined]",
+   "expect": []
+  },
+  {
+   "id": "tags",
+   "template": "<% tp.file.tags %>",
+   "result": "#가,#나",
+   "expect": []
+  },
+  {
+   "id": "moment",
+   "template": "<% moment(\"2026-12-22\").add(7, \"days\").format(\"YYYY-MM-DD\") %>",
+   "result": "2026-12-29",
+   "expect": []
+  },
+  {
+   "id": "tR",
+   "template": "<%* tR += \"추가\" %>",
+   "result": "추가",
+   "expect": []
+  },
+  {
+   "id": "literal",
+   "template": "<% \"안녕\" %>",
+   "result": "안녕",
+   "expect": []
+  },
+  {
+   "id": "ifElse",
+   "template": "<%* if (true) { %>예\n<%* } else { %>\n아니오\n<%* } %>끝",
+   "result": "예\n끝",
+   "expect": []
+  },
+  {
+   "id": "ifElseDash",
+   "template": "<%* if (true) { -%>\n예\n<%* } else { -%>\n아니오\n<%* } -%>\n끝",
+   "result": "예\n끝",
+   "expect": []
+  },
+  {
+   "id": "include",
+   "template": "<% (await tp.file.include(\"[[머리말]]\")).length > 0 %>",
+   "result": "true",
+   "expect": []
+  },
+  {
+   "id": "includeNoAwait",
+   "template": "<% tp.file.include(\"[[머리말]]\") %>",
+   "result": "(content of the note)",
+   "expect": []
+  },
+  {
+   "id": "includePath",
+   "template": "<% await tp.file.include(\"Templates/x\") %>",
+   "result": "ERR Invalid file format, provide an obsidian link between quotes.",
+   "expect": [
+    "include_not_link"
+   ]
+  },
+  {
+   "id": "cursor",
+   "template": "<% tp.file.cursor(1) %>",
+   "result": "<% tp.file.cursor(1) %>",
+   "expect": []
+  },
+  {
+   "id": "renameColon",
+   "template": "<% await tp.file.rename(\"2026-12-22 14:30\") %>",
+   "result": "ERR File name cannot contain any of these characters: \\ / :",
+   "expect": [
+    "bad_file_name"
+   ]
+  },
+  {
+   "id": "core",
+   "template": "{{date}} {{title}}",
+   "result": "{{date}} {{title}}",
+   "expect": []
+  },
+  {
+   "id": "inYaml",
+   "template": "---\ndate: <% tp.date.now(\"YYYY-MM-DD\") %>\n---",
+   "result": "---\ndate: 2026-12-22\n---",
+   "expect": []
+  },
+  {
+   "id": "jsSemi",
+   "template": "<% tp.date.now(\"YYYY\"); %>",
+   "result": "ERR Template syntax error: missing ) after argument list",
+   "expect": [
+    "expression_syntax"
+   ]
+  },
+  {
+   "id": "comment",
+   "template": "<%# 주석 %>",
+   "result": "ERR Template syntax error: Invalid or unexpected token",
+   "expect": [
+    "expression_syntax"
+   ]
+  },
+  {
+   "id": "constInterp",
+   "template": "<% const a = 1 %>",
+   "result": "ERR Template syntax error: Unexpected token 'const'",
+   "expect": [
+    "expression_syntax"
+   ]
+  },
+  {
+   "id": "user",
+   "template": "<% tp.user.nothing() %>",
+   "result": "ERR tp.user.nothing is not a function",
+   "expect": [
+    "unknown_user_function"
+   ]
+  },
+  {
+   "id": "awaitInArrow",
+   "template": "<%* [1].forEach(async x => { tR += x }) %>",
+   "result": "1",
+   "expect": []
+  },
+  {
+   "id": "html",
+   "template": "<%= tp.date.now(\"YYYY\") %>",
+   "result": "ERR Template syntax error: Unexpected token '='",
+   "expect": [
+    "expression_syntax"
+   ]
+  },
+  {
+   "id": "dyn",
+   "template": "<%+ tp.date.now(\"YYYY\") %>",
+   "result": "2026",
+   "expect": [
+    "dynamic_command"
+   ]
+  },
+  {
+   "id": "noTp",
+   "template": "<% date.now() %>",
+   "result": "ERR date is not defined",
+   "expect": [
+    "unknown_global"
+   ]
+  },
+  {
+   "id": "webNoAwait",
+   "template": "<% typeof tp.web.daily_quote %>",
+   "result": "function",
+   "expect": []
+  },
+  {
+   "id": "app",
+   "template": "<% app.vault.getName() %>",
+   "result": "(vault name)",
+   "expect": []
+  },
+  {
+   "id": "obs",
+   "template": "<% typeof tp.obsidian.Notice %>",
+   "result": "function",
+   "expect": []
+  },
+  {
+   "id": "config",
+   "template": "<% typeof tp.config.target_file %>",
+   "result": "object",
+   "expect": []
+  },
+  {
+   "id": "hooks",
+   "template": "<% typeof tp.hooks.on_all_templates_executed %>",
+   "result": "function",
+   "expect": []
+  },
+  {"id":"dynDate","template":"<%+ tp.date.now(\"YYYY-MM-DD\") %>","result":"NaN","expect":["dynamic_command"]},
+  {"id":"promptMember","template":"<%* const a = tp.system.prompt(\"a\").toUpperCase(); -%>\n<% a %>","result":"ERR tp.system.prompt(...).toUpperCase is not a function","expect":["missing_await"]},
+  {"id":"replaceColon","template":"<%* const s = \"14:30\".replace(/:/g, \"\"); const u = \"9:05\".replaceAll(\":\", \"\"); -%>\n<% s %> <% u %>","result":"1430 905","expect":[]},
+  {"id":"localDate","template":"<%* const date = moment(\"2026-12-22\"); -%>\n<% date.format(\"YYYY-MM-DD\") %>","result":"2026-12-22","expect":[]},
+  {"id":"momentMut","template":"<%* const d = moment(\"2026-12-22\"); d.add(1, \"day\"); -%>\n<% d.format(\"YYYY-MM-DD\") %> <% d.add(1, \"day\").format(\"YYYY-MM-DD\") %>","result":"2026-12-23 2026-12-24","expect":[]},
+  {"id":"letAgain","template":"<%* let k = \"가\"; k = \"나\"; -%>\n<% k %>","result":"나","expect":[]},
+  {"id":"openInString","template":"<%* const s = \"<% 예\"; -%>\n<% s.length %>","result":"4","expect":[]},
+  {"id":"thenOk","template":"<%* tp.system.prompt(\"a\").then(v => v); -%>\n끝","result":"끝","expect":[]},
+  {"id":"guarded","template":"<% tp.nope?.now() ?? \"없음\" %>","result":"없음","expect":[]},
+  {"id":"monthStart","template":"<% moment().startOf(\"month\").format(\"YYYY-MM-DD\") %>","result":"2026-12-01","expect":[]},
+  {"id":"weekStart","template":"<% moment(\"2026-12-22\").startOf(\"week\").format(\"YYYY-MM-DD\") %>","result":"2026-12-20","expect":[]},
+  {"id":"textBeforeFm","template":"# 제목\n---\na: 1\n---\n본문","result":"# 제목\n---\na: 1\n---\n본문","expect":[]},
+  {"id":"moveColon","template":"<%* await tp.file.move(\"_probe/14:30 회의\") -%>\n끝","result":"ERR File name cannot contain any of the following characters: * \" \\ / < > : | ?","expect":["bad_file_name"]},
+  {"id":"userMissing","template":"<% tp.user.none() %>","result":"ERR tp.user.none is not a function","expect":["unknown_user_function"]},
+  {
+   "id": "multi",
+   "template": "<% typeof tp.system.multi_suggester %>",
+   "result": "function",
+   "expect": []
+  }
+ ]
+}

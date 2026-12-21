@@ -31,6 +31,17 @@ export function hostSupport(app: unknown): HostSupport {
   return 'not_found'
 }
 
+export function supportsContract(app: unknown, contract: string): boolean {
+  try {
+    return Object.values(registryOf(app)?.plugins ?? {}).some(instance => {
+      if (!instance || typeof instance !== 'object') return false
+      const d = Object.getOwnPropertyDescriptor(instance, HOST_ADVERTISEMENT)
+      const ad = d && 'value' in d ? d.value as { protocol?: unknown; contracts?: unknown } : undefined
+      return ad?.protocol === 'agentinterop' && Array.isArray(ad.contracts) && ad.contracts.includes(contract)
+    })
+  } catch { return false }
+}
+
 export function pluginEnabled(app: unknown, id: string): boolean {
   return registryOf(app)?.enabledPlugins?.has(id) === true
 }

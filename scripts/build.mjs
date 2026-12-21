@@ -23,6 +23,7 @@ await esbuild.build({
   minifyWhitespace: false,
   keepNames: false,
   sourcemap: false,
+  banner: { js: '/*! Includes acorn, MIT License, Copyright (C) 2012-2022 by various contributors. See THIRD-PARTY-NOTICES.md in the repository. */' },
   logLevel: 'silent',
 })
 await copyFile(path.join(rootDir, 'manifest.json'), path.join(distDir, 'manifest.json'))

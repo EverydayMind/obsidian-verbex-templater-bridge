@@ -11,18 +11,20 @@ type Provider = {
 }
 
 describe('describe()', () => {
-  it('has no tools and no extra metadata with or without the host advertisement', async () => {
+  it('offers two read-only tools only with the host advertisement', async () => {
     for (const host of [false, true]) {
       const descriptor = await (runtimeFor(host).provider as Provider).describe()
-      expect(descriptor.tools).toEqual([])
+      expect(descriptor.tools).toHaveLength(host ? 2 : 0)
+      for (const tool of descriptor.tools as Array<{ _meta: Record<string, unknown> }>) expect(tool._meta['dev.agentinterop/effect']).toBe('read')
       expect(Object.keys(descriptor).sort()).toEqual(['provider', 'tools'])
       expect(descriptor.provider).toMatchObject({ id: 'verbex-templater-bridge', name: 'Verbex Templater Bridge', version: '0.1.0' })
     }
   })
-  it('gives the same descriptor with and without the host', async () => {
+  it('hides tools without the host', async () => {
     const a = await (runtimeFor(false).provider as Provider).describe()
     const b = await (runtimeFor(true).provider as Provider).describe()
-    expect(a).toEqual(b)
+    expect(a.tools).toHaveLength(0)
+    expect(b.tools).toHaveLength(2)
   })
 })
 

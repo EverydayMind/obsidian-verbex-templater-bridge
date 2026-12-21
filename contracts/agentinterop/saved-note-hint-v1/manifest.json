@@ -1,0 +1,17 @@
+{
+  "protocol": "agentinterop",
+  "extension": "dev.agentinterop/savedNoteTriggers",
+  "contractVersion": "saved-note-hint-v1-2026-12-19",
+  "source": "obsidian-verbex/contracts/agentinterop/saved-note-hint-v1 (copies elsewhere must match these hashes)",
+  "digestAlgorithm": "SHA-256 of UTF-8 text with CRLF normalized to LF (manifest excluded)",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "c0226948255f06d6824d8b6d6fb1ae47f824f592a72f1a6c1349f195461da6f0"
+    },
+    {
+      "path": "protocol.ts",
+      "sha256": "e1d57c6cf34e3a1b1173eb2a79300ccbe077e643880cc5725b78a97e0cd1a3c4"
+    }
+  ]
+}

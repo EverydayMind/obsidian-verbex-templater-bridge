@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import hostManifest from '../contracts/agentinterop/host-capabilities-v1/manifest.json'
+import savedNoteManifest from '../contracts/agentinterop/saved-note-hint-v1/manifest.json'
 
 /** Verbex owns host-capabilities-v1; this repository keeps byte-identical copies and compares them by hash. */
 const hostRoot = path.resolve(__dirname, '../contracts/agentinterop/host-capabilities-v1')
@@ -25,4 +26,12 @@ describe('host-capabilities-v1 contract copy', () => {
     expect(hostManifest.protocol).toBe('agentinterop')
     expect(hostManifest.contractVersion).toMatch(/^host-capabilities-v1-/)
   })
+})
+
+it('matches every saved-note-hint-v1 manifest hash and lists every file', () => {
+  const root = path.resolve(__dirname, '../contracts/agentinterop/saved-note-hint-v1')
+  for (const file of savedNoteManifest.files) {
+    expect(createHash('sha256').update(readFileSync(path.join(root, file.path), 'utf8').replace(/\r\n/g, '\n')).digest('hex')).toBe(file.sha256)
+  }
+  expect(sorted(savedNoteManifest.files.map((file) => file.path))).toEqual(sorted(readdirSync(root).filter((name) => name !== 'manifest.json')))
 })

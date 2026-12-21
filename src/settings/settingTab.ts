@@ -19,8 +19,8 @@ const T: Record<string, Text> = {
   tpOn: { ko: '켜짐', en: 'Enabled' },
   skills: { ko: 'Verbex에 제공하는 Skill', en: 'Skills offered to Verbex' },
   guideOnly: {
-    ko: '이 플러그인은 Verbex에 Templater 사용 안내(Skill)만 제공합니다. 도구가 없고, 템플릿·tp.* 구문·사용자 스크립트를 실행하지 않으며 Templater 설정도 읽지 않습니다.',
-    en: 'This plugin only gives Verbex a guide (a Skill) to Templater. It has no tools, never runs templates, tp.* syntax or user scripts, and does not read Templater settings.',
+    ko: '이 플러그인은 Verbex에 Templater 사용 안내와 읽기 전용 검사 도구를 제공합니다. 템플릿이나 사용자 스크립트를 실행하지 않습니다.',
+    en: 'This plugin gives Verbex a Templater guide and read-only tools. It never runs templates or user scripts.',
   },
 }
 

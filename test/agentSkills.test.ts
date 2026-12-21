@@ -42,15 +42,15 @@ describe('generated agent assets', () => {
       expect(entry!.bodyTokens, key).toBeLessThanOrEqual(4000)
     }
   })
-  it('point at this plugin, declare no tools and drop Verbex-internal syntax', () => {
+  it('point at this plugin and only prefer the read-only tools', () => {
     for (const skill of generated.assets.skills) {
       const fm = skill.frontmatter as Record<string, unknown>
       expect(fm['required-plugins']).toEqual(['verbex-templater-bridge', 'templater-obsidian'])
-      expect(fm['preferred-tools']).toBeUndefined()
+      expect(fm['preferred-tools']).toEqual(['plg__verbex-templater-bridge__check_template', 'plg__verbex-templater-bridge__templater_overview'])
       expect(fm.tools).toBeUndefined()
       if (skill.locale === 'en') expect(JSON.stringify(fm)).not.toMatch(/[ㄱ-힣]/)
     }
-    for (const body of Object.values(generated.bodies)) expect(body).not.toMatch(/templater_|run_template|plg__|\{\{/)
+    for (const body of Object.values(generated.bodies)) expect(body).not.toMatch(/run_template|plg__|\{\{/)
   })
   it('describeAssets returns independent copies and readAsset accepts only exact requests', () => {
     const first = describeAgentAssets()

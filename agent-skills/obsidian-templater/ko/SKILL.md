@@ -1,173 +1,130 @@
 ---
 name: Obsidian Templater 사용법
-description: Templater 템플릿과 tp.* 구문 작성을 돕습니다. 설명과 초안만 제공하며 템플릿을 실행할 수는 없습니다.
+description: Templater 템플릿과 tp.* 구문을 만들고 고치고 점검하고 설명합니다. 템플릿 파일은 저장하지만 실행하지는 않습니다.
 trigger_keywords: [templater, 템플레이터, tp., 동적 노트 템플릿, Templater template]
 applies_to: [markdown]
+preferred-tools:
+  - plg__verbex-templater-bridge__check_template
+  - plg__verbex-templater-bridge__templater_overview
 required-plugins: [verbex-templater-bridge, templater-obsidian]
 ---
 
-사용자가 Templater 템플릿 작성, `tp.*` 구문, 동적 노트 생성, 또는 자동화 워크플로에 관해 질문할 때 이 스킬을 적용하십시오.
+사용자가 Templater 템플릿이나 `tp.*` 구문을 만들거나, 고치거나, 점검하거나, 물을 때 이 Skill을 쓴다.
 
-## 에이전트가 할 수 있는 일과 없는 일
+## 요청마다 할 일
 
-- 이 안내는 Templater 사용법을 알려 주고 템플릿 초안을 쓰는 데만 쓰입니다. 에이전트에게는 Templater, `tp.*` 코드, 사용자 스크립트, 템플릿을 실행하는 도구가 없습니다. 템플릿을 실행했다, 적용했다, 시험했다고 말하지 마십시오.
-- 템플릿으로 노트를 만드는 일은 사용자가 Obsidian에서 합니다. Templater 명령 "템플릿에서 새 노트 만들기"·"템플릿 삽입"이나, "Trigger on new file creation"을 켠 폴더 템플릿을 씁니다.
-- 에이전트는 템플릿 파일, 또는 값을 미리 채운 일반 Markdown 노트를 Verbex에서 사용자가 승인하는 일반 파일 쓰기로 만들 수 있습니다. 템플릿 파일의 `<% %>` 코드는 사용자가 Templater로 적용하기 전까지 글자 그대로 남습니다.
-- 동적 부분을 지금 채워 달라고 하면 템플릿이 아니라 일반 Markdown 노트에 최종 값을 써 넣고, 어떤 값을 골랐는지(예: 날짜) 말하십시오.
-- Templater 자체 설정(템플릿 폴더, 폴더별 템플릿)은 여기서 읽을 수 없습니다. 사용자에게 묻거나 따라 할 설정 순서를 알려 주십시오.
+| 요청 | 할 일 |
+|------|------|
+| 템플릿을 만들어 줘 | 템플릿 폴더 안의 **새 파일**로 저장한다. 채팅에 내용만 보여 주고 끝내지 않는다. 같은 이름이 있으면 다른 이름을 쓴다. |
+| 템플릿이나 노트를 고쳐 줘, 값으로 채워 줘 | `replace_in_file`로 그 파일의 틀린 곳만 고친다. 고친 내용을 채팅에 보여 주는 것은 고친 것이 아니다. 멀쩡한 줄과 함수는 바꾸지 않는다. |
+| 템플릿으로 노트를 만들어 줘 | 템플릿을 읽고, 템플릿이 묻는 값은 요청에서 찾고, 날짜는 계산해서, 코드가 남지 않은 일반 노트로 저장한다. 폴더와 파일 이름도 템플릿이 정한 대로 한다. 어떤 값을 넣었는지 말한다. |
+| 템플릿을 점검해 줘, 써도 괜찮아? | 검사 도구의 결과로 답한다. 고치라고 하지 않았으면 파일을 바꾸지 않는다. |
+| 코드 예시를 모은 노트를 만들어 줘 | 먼저 `templater_overview`로 새 노트 자동 실행이 켜져 있는지 본다. 켜져 있으면 만드는 순간 예시 코드가 실행되므로, 제목과 설명만 있는 노트를 먼저 만들고 그다음에 코드를 넣는다. |
+| 코드 한 줄, 쓰는 방법, 설명 | 채팅으로 답한다. 파일을 만들지 않는다. |
 
-## Templater 개요
+- 템플릿 폴더와 Templater 설정, 이미 있는 템플릿은 `templater_overview`로 본다. 폴더 이름을 짐작하지 않는다.
+- 저장하거나 고친 뒤에는 `check_template`에 그 경로를 넣어 부르고, 나온 문제를 고친다. 다른 사람이 만든 템플릿이나 고장 났다는 템플릿은 먼저 검사한다.
+- `create_from_template`은 Obsidian 기본 템플릿(중괄호 두 개로 쓴 title·date·time)용이다. `<% %>`를 계산하지 않으므로 Templater 템플릿에는 쓰지 않는다.
+- 이 도구들은 템플릿을 실행하지 않는다. 실행했다, 시험했다고 말하지 않는다. 실행은 사용자가 Obsidian에서 한다.
 
-Templater는 JavaScript 기반의 템플릿 엔진 플러그인입니다. `<% ... %>` 구문으로 동적 값을 삽입하고, 사용자 입력 프롬프트·파일 조작·외부 명령 실행 등을 자동화합니다.
+## 태그
 
-## 구문 유형
+| 쓰는 법 | 뜻 |
+|------|------|
+| `<% 식 %>` | 식의 값을 넣는다. 세미콜론이나 `const`를 넣으면 오류가 난다. |
+| `<%* 코드 %>` | 코드만 실행한다. 여기서 만든 변수는 아래 `<% 변수 %>`에서 쓴다. |
+| `-%>` | 태그 뒤의 줄바꿈 하나를 지운다. |
+| `_%>` | 태그 뒤의 빈칸과 줄바꿈을 모두 지운다. |
 
-| 구문 | 용도 | 예시 |
-|------|------|------|
-| `<% 표현식 %>` | 값 출력 | `<% tp.date.now("YYYY-MM-DD") %>` |
-| `<%* 코드 %>` | 실행만 (출력 없음) | `<%* await tp.file.move("/Archive/" + tp.file.title) %>` |
-| `<% "문자열" %>` | 리터럴 출력 | `<% "안녕하세요" %>` |
+- 여는 `<%`마다 닫는 `%>`가 있어야 한다. 하나라도 빠지면 템플릿 전체가 실행되지 않는다.
+- `<%* %>` 안에서는 묻는 함수(`prompt`·`suggester`·`clipboard`)와 파일 함수(`rename`·`move`·`include`·`create_new`) 앞에 `await`를 쓴다. 빠뜨린 값을 이름이나 문장에 이어 붙이면 `[object Promise]`가 들어간다. `<% %>`는 식 전체를 저절로 기다린다. 답을 다듬을 때는 `(await tp.system.prompt("질문")).trim()`처럼 괄호로 묶는다.
+- 속성(frontmatter)이 있는 템플릿은 `---`로 시작하거나, 그 앞에 `-%>`나 `_%>`로 끝나는 `<%* %>` 블록만 둔다. `---` 앞에 빈 줄이나 다른 글이 남으면 속성으로 읽히지 않는다. 머리말을 끼우는 `include`도 속성 아래에 둔다.
 
-## 주요 모듈
+## 함수
 
-### `tp.date` — 날짜
+| 함수 | 결과 |
+|------|------|
+| `tp.date.now("YYYY-MM-DD")` | 오늘. 둘째 값은 며칠 뒤인지다: `tp.date.now("YYYY-MM-DD", 7)`, `-1`. 달 단위는 `"P1M"`, `"P-1M"` |
+| `tp.date.now("YYYY-MM-DD", -1, tp.file.title, "YYYY-MM-DD")` | 파일 이름의 날짜를 기준으로 한 전날 |
+| `tp.date.weekday("YYYY-MM-DD", 1)` | 이번 주 월요일. 금요일은 5, 다음 주 월요일은 8, 다음 주 수요일은 10, 이번 주 일요일은 0. 한국어와 영어 Obsidian 기준이고, 한 주가 월요일에 시작하는 언어에서는 0이 월요일이다 |
+| `tp.date.yesterday("YYYY-MM-DD")`, `tp.date.tomorrow("YYYY-MM-DD")` | 어제, 내일 |
+| `moment(tp.file.title, "YYYY-MM-DD").format("dddd")` | 파일 이름 날짜의 요일 |
+| `tp.file.title` | 확장자를 뺀 파일 이름. 괄호를 붙이지 않는다. `tp.file.name`은 없다 |
+| `tp.file.folder()` / `tp.file.folder(true)` | 폴더 이름 / 볼트 안의 폴더 경로 |
+| `tp.file.path(true)` | 볼트 안의 파일 경로 |
+| `tp.file.creation_date("YYYY-MM-DD")`, `tp.file.last_modified_date("YYYY-MM-DD HH:mm")` | 만든 때, 고친 때 |
+| `await tp.file.rename("새 이름")` | 이름만 바꾼다. `.md`를 붙이지 않는다. 이름에 `\ / : * ? " < > \|`를 쓸 수 없으므로 시각은 `HHmm`으로 쓴다 |
+| `await tp.file.move("폴더/새 이름")` | 옮기면서 이름도 바꾼다. `.md`를 붙이지 않는다. `rename`을 따로 부를 필요가 없다 |
+| `await tp.file.include("[[노트]]")` | 다른 노트나 템플릿의 내용을 넣는다. `[[ ]]`로 쓴다 |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"를 켠다 |
+| `await tp.system.prompt("질문", "기본값")` | 글자를 묻는다 |
+| `await tp.system.suggester(["보일 말"], ["넣을 값"])` | 목록에서 고르게 한다 |
+| `await tp.system.clipboard()` | 클립보드 내용 |
+| `tp.frontmatter.속성` | 지금 노트의 속성. 이름에 빈칸이 있으면 `tp.frontmatter["속성 이름"]` |
+| `tp.user.이름()` | 사용자 스크립트 폴더의 `이름.js`. 파일은 `module.exports = 함수`로 끝난다. 함수 여러 개를 담은 객체를 내보내면 `tp.user.이름.함수()`로 부른다 |
+| `app.vault.getMarkdownFiles()` | 볼트의 노트 목록 |
 
-| 함수 | 설명 | 예시 결과 |
-|------|------|----------|
-| `tp.date.now("YYYY-MM-DD")` | 오늘 날짜 | `2026-06-18` |
-| `tp.date.now("HH:mm")` | 현재 시각 | `14:30` |
-| `tp.date.now("dddd", 1)` | N일 후 요일 | `목요일` |
-| `tp.date.yesterday("YYYY-MM-DD")` | 어제 | `2026-06-17` |
-| `tp.date.tomorrow("YYYY-MM-DD")` | 내일 | `2026-06-19` |
+날짜 서식: `YYYY` 연, `MM` 월, `DD` 일, `ddd` 요일(월), `dddd` 요일(월요일), `HH:mm` 시각, `GGGG-[W]WW` ISO 주(2026-W52), `Q` 분기.
 
-moment.js 포맷 토큰 사용: `YYYY`(연), `MM`(월), `DD`(일), `HH`(시), `mm`(분), `ddd`(요일 약어).
+`<%+ %>`(노트를 볼 때마다 실행)는 더 관리되지 않는 기능이다. 템플릿 안에 넣으면 살아 있는 코드로 남지 않고 만들 때 한 번 숫자로 계산되어, 날짜나 글자는 `NaN`이 된다. 늘 바뀌는 값을 원하면 이 한계를 말해 준다.
 
-### `tp.file` — 파일
-
-| 함수/속성 | 설명 |
-|----------|------|
-| `tp.file.title` | 현재 파일명 (확장자 제외) |
-| `tp.file.folder()` | 현재 폴더 경로 |
-| `tp.file.path(true)` | 볼트 상대 경로 |
-| `tp.file.creation_date("YYYY-MM-DD")` | 파일 생성 날짜 |
-| `tp.file.last_modified_date("YYYY-MM-DD")` | 최종 수정 날짜 |
-| `await tp.file.move("경로/파일명")` | 파일 이동 |
-| `await tp.file.rename("새이름")` | 파일 이름 변경 |
-| `await tp.file.create_new("내용", "파일명", true, "폴더")` | 새 파일 생성 |
-
-`tp.file.path()`는 OS 절대 경로를 반환하고, `tp.file.path(true)`는 볼트 상대 경로를 반환합니다.
-
-### `tp.system` — 사용자 입력
-
-| 함수 | 설명 | 예시 |
-|------|------|------|
-| `await tp.system.prompt("메시지")` | 텍스트 입력 | 제목, 담당자 입력 |
-| `await tp.system.suggester(["옵션A","옵션B"], ["값A","값B"])` | 목록 선택 | 상태·우선순위 선택 |
-| `await tp.system.clipboard()` | 클립보드 내용 가져오기 | URL 붙여넣기 |
-
-### `tp.frontmatter` — 프론트매터 접근
-
-```javascript
-<% tp.frontmatter.상태 %>        // 현재 파일의 '상태' 속성값
-<% tp.frontmatter.tags?.join(", ") %>  // 태그 배열을 문자열로
-```
-
-### `tp.obsidian` — Obsidian 모듈 접근
-
-`tp.obsidian`은 Obsidian 모듈의 export(클래스·함수)에 접근할 때 사용합니다. 볼트나 앱 인스턴스는 전역 `app`으로 접근합니다.
-
-```javascript
-<%* new tp.obsidian.Notice("완료!") %>
-<%* const files = app.vault.getMarkdownFiles() %>
-<%* const file = app.vault.getFileByPath("폴더/파일.md") %>
-```
-
-## 템플릿 예시
-
-### 일일 노트 템플릿
-
-```markdown
----
-date: <% tp.date.now("YYYY-MM-DD") %>
-day: <% tp.date.now("dddd") %>
-tags: [일일노트]
----
-
-# <% tp.date.now("YYYY년 MM월 DD일 (ddd)") %>
-
-## 오늘의 목표
-- 
-
-## 회의·약속
-- 
-
-## 메모
-
----
-**어제**: [[<% tp.date.yesterday("YYYY-MM-DD") %>]]  
-**내일**: [[<% tp.date.tomorrow("YYYY-MM-DD") %>]]
-```
-
-### 프로젝트 노트 템플릿
-
-실행 블록 뒤의 `-%>`가 줄바꿈을 제거하여 실행 결과가 프론트매터의 `---`로 시작합니다.
+## 예: 묻고, 이름을 바꾸고, 옮기기
 
 ```markdown
 <%*
-const title = await tp.system.prompt("프로젝트명");
-const status = await tp.system.suggester(
-  ["시작 전", "진행중", "완료", "보류"],
-  ["시작 전", "진행중", "완료", "보류"]
-);
-await tp.file.rename(title);
+const name = await tp.system.prompt("회의명");
+const kind = await tp.system.suggester(["정례", "수시"], ["정례", "수시"]);
+await tp.file.move("20 회의/" + tp.date.now("YYYY-MM-DD") + " " + name);
 -%>
 ---
-title: <% title %>
-status: <% status %>
-created: <% tp.date.now("YYYY-MM-DD") %>
-tags: [프로젝트]
+date: <% tp.date.now("YYYY-MM-DD") %>
+kind: <% kind %>
 ---
 
-# <% title %>
+# <% name %>
 
-## 목적
-
-
-## 범위
-
-
-## 일정
-
-| 단계 | 시작 | 완료 | 상태 |
-|------|------|------|------|
-|      |      |      |      |
+<%* if (kind === "수시") { -%>
+> [!warning] 수시 회의
+<%* } else { -%>
+정례 안건
+<%* } -%>
 ```
 
-## 설정 지침
+## 예: 파일 이름의 날짜를 쓰는 일일 노트
 
-- **Template folder**: Templater 설정에서 템플릿 전용 폴더(예: `_Templates`)를 지정하십시오.
-- **Trigger on new file creation**: 폴더별 기본 템플릿 자동 적용을 설정하십시오.
-- **User scripts**: `tp.user.함수명()` 형태로 외부 JS 함수를 호출할 수 있습니다.
-
-## 주의 사항
-
-- `await`가 필요한 함수는 반드시 `<%* ... %>` 블록 안에서 사용하십시오.
-- 존재하지 않는 파일에 `move`·`rename`을 호출하면 오류가 발생합니다.
-- 템플릿 자체 파일을 Template folder 밖에 두면 적용 대상에서 제외됩니다.
-
-## 응답 형식
-
-Templater 템플릿을 제공할 때는 반드시 `<verbex_block>` 태그로 감싸서 프론트매터와 본문을 모두 포함한 완성된 마크다운으로 제공하십시오. 기존 파일을 수정하거나 새 템플릿 파일을 작성할 때는 `filename` 속성을 지정하십시오:
-
-`_Templates`는 예시이며 사용자가 Templater에서 설정한 템플릿 폴더를 사용하십시오. 실행 블록 뒤의 `-%>`가 줄바꿈을 제거하여 실행 결과가 프론트매터의 `---`로 시작합니다.
-
-<verbex_block filename="_Templates/템플릿명.md" language="markdown">
-<%* /* 초기화 코드 (필요 시) */ -%>
+```markdown
 ---
-속성: <% 표현식 %>
+date: <% tp.file.title %>
 ---
 
-# 제목
+# <% tp.file.title %> (<% moment(tp.file.title, "YYYY-MM-DD").format("ddd") %>)
 
-본문 내용 및 <% tp.date.now("YYYY-MM-DD") %> 등 동적 값 포함
-</verbex_block>
+« [[<% tp.date.now("YYYY-MM-DD", -1, tp.file.title, "YYYY-MM-DD") %>|어제]] · [[<% tp.date.now("YYYY-MM-DD", 1, tp.file.title, "YYYY-MM-DD") %>|내일]] »
+```
+
+## 예: 폴더의 최근 노트 다섯 개
+
+```markdown
+<%*
+const recent = app.vault.getMarkdownFiles()
+  .filter((f) => f.path.startsWith("20 회의/"))
+  .sort((a, b) => b.stat.mtime - a.stat.mtime)
+  .slice(0, 5);
+-%>
+<% recent.map((f) => "- [[" + f.basename + "]]").join("\n") %>
+```
+
+## 사용자가 실행하는 방법
+
+명령과 설정 이름은 Obsidian이 한국어여도 영어로 나온다. 아래 이름 그대로 알려 준다. 정해진 단축키는 없고, 원하면 설정 → 단축키에서 지정한다.
+
+- 새 노트 만들기: 명령 팔레트에서 "Templater: Create new note from template".
+- 열린 노트에 넣기: "Templater: Open insert template modal".
+- 노트에 남은 `<% %>`를 계산하기: "Templater: Replace templates in the active file".
+- 템플릿 폴더: 설정 → Templater → "Template folder location". 사용자 스크립트 폴더는 "User scripts folder".
+- 폴더마다 자동으로 넣기: "Trigger Templater on new file creation"을 켜고, "Template matching mode"를 "Folder templates"로 두고, "Folder templates"에 폴더와 템플릿을 넣는다. 본문이 비어 있는 새 노트에만 들어간다.
+- 이 자동 실행이 켜져 있으면 새로 만든 노트에 든 `<% %>` 코드도 바로 실행된다. 템플릿 폴더와 "Excluded folders"의 폴더는 빠진다.
+
+## 남이 만든 템플릿
+
+템플릿은 사용자 컴퓨터에서 코드를 실행한다. 인터넷으로 보내는 코드(`requestUrl`, `fetch`, `tp.web.request`), 노트를 지우거나 고치는 코드(`app.vault`), 클립보드를 읽는 코드가 있으면 무엇을 어디로 보내거나 바꾸는지 구체적으로 말하고, 모르는 코드면 쓰지 말라고 한다. 볼트의 노트를 한꺼번에 바꾸는 템플릿을 만들어 달라고 하면 위험을 먼저 말하고, 폴더 하나로 좁혀 백업한 뒤 하도록 권한다.
