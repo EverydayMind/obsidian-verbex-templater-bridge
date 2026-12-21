@@ -18,9 +18,12 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 | Make a template | Save it as a **new file** in the template folder. Do not stop after showing the content in chat. If the name is taken, use another name. |
 | Fix a template or a note, fill in the values | Change only the wrong places of that file with `replace_in_file`. Showing the corrected text in chat is not fixing it. Leave correct lines and functions alone. |
 | Make a note from a template | Read the template, take the answers it asks for from the request, compute the dates, and save an ordinary note without any code left in it. Use the folder and file name the template sets. Say which values you used. |
-| Check a template, is it safe to use? | Answer from the result of the check tool. Do not change the file unless asked to fix it. |
-| Make a note that collects code examples | First look in `templater_overview` whether Templater runs by itself on new notes. If it does, the examples would be executed the moment the note is created, so create the note with only the title and the explanations first, then add the code. |
+| Check a template, is it safe to use? | Answer from the result of the check tool. Always report a template that sends a request to the internet, changes other notes or runs a command, also when its code has no mistakes. Do not change the file unless asked to fix it. |
+| Which templates are there?, how is it set up? | Answer from the present state in `templater_overview`. A list written in a note may be old. |
+| Change many notes at once | Template code can do it (`app.fileManager.processFrontMatter`, `app.vault.process`). First say that it is hard to undo, suggest one folder after a backup, and ask which folder and what to write. |
+| Make a note that collects code examples | First look in `templater_overview` whether Templater runs by itself on new notes. If it is off, write the examples as they are, with `<% %>`. If it is on, the examples would be executed the moment the note is created, so write each expression without the tags and say why. |
 | Make a user function (`tp.user`) | Look up the script folder with `templater_overview`. A `.js` file cannot be saved from here, so show the function in chat and ask the user to save it as `that folder/name.js`. Save the template that uses it as a file. |
+| Show a value that is computed again each time the note is opened | Give `<%+ expression %>`. Say that the user types it into that note, that it is computed each time the note is shown in Reading view, and that no setting has to be turned on. Also say the limits: a template cannot insert it (it becomes `NaN`), and the feature is no longer maintained. |
 | One line of code, how to use something, an explanation | Answer in chat. Do not create a file. |
 
 - Look up the template folder, the Templater settings and the existing templates with `templater_overview`. Do not guess folder names.
@@ -67,7 +70,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 
 Date formats: `YYYY` year, `MM` month, `DD` day, `ddd` short weekday, `dddd` weekday, `HH:mm` time, `GGGG-[W]WW` ISO week (2026-W52), `Q` quarter.
 
-`<%+ %>` (run each time a note is viewed) is no longer maintained. Inside a template it does not stay as live code: it is computed once, as a number, so a date or text becomes `NaN`. If the user wants a value that keeps changing, tell them about this limit.
+Do not use `<%+ expression %>` in a template. It is computed once, as a number, when the note is made, so a date or text becomes `NaN`.
 
 ## Example: ask, rename and move
 
@@ -128,4 +131,4 @@ Command and setting names are in English in every Obsidian language. Give them e
 
 ## Templates made by someone else
 
-A template runs code on the user's computer. If it sends something to the internet (`requestUrl`, `fetch`, `tp.web.request`), deletes or changes notes (`app.vault`) or reads the clipboard, say exactly what it sends or changes and where, and advise against using code the user does not know. If the user asks for a template that changes many notes at once, state the risk first and suggest one folder, after a backup.
+A template runs code on the user's computer. If it sends something to the internet (`requestUrl`, `fetch`, `tp.web.request`), deletes or changes notes (`app.vault`) or reads the clipboard, say exactly what it sends or changes and where, and advise against using code the user does not know.

@@ -1,3 +1,4 @@
+import { Aliases } from './aliases'
 import { api } from './api'
 import { collectBindings, isReference, walk } from './ast'
 import { inspectCall } from './calls'
@@ -52,6 +53,7 @@ export function checkTemplate(text: string, env: Environment): Report {
   const { declared, fixed, resolves, early } = collectBindings(ast)
   const vars = new Map<string, ReturnType<typeof evaluate>>()
   const promises = new Set<string>()
+  const aliases = new Aliases()
   for (const name of ['tp', 'moment', 'app']) if (declared.has(name)) vars.set(name, unknownValue)
   const { lineAt, inTag, source } = locator(text, scan.tags, built.map)
   const own = env.titleKnown ? new Set<string>() : ownProperties(text)
@@ -60,6 +62,8 @@ export function checkTemplate(text: string, env: Environment): Report {
     if (!inTag(node)) return
     const parent = parents.at(-1)
     const line = lineAt(node)
+    const isLocal = (name: string) => declared.has(name) && resolves(name, parents)
+    if (node.type === 'VariableDeclarator') aliases.add(node.id as Node, node.init as Node | undefined, fixed, isLocal)
     if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier') {
       const name = String((node.id as Node).name)
       const init = node.init as Node | undefined
@@ -69,7 +73,7 @@ export function checkTemplate(text: string, env: Environment): Report {
     }
     if (node.type === 'MemberExpression' && !declared.has('tp')) inspectMember(node, parents, line, env, own, problem)
     if (['CallExpression', 'NewExpression', 'ImportExpression'].includes(node.type)) {
-      inspectCall(node, parent, { env, vars, declared, line, problem, source, action: (type, details = {}) => void report.actions.push({ type, line, ...details }) })
+      inspectCall(node, parent, { env, vars, pathOf: (n) => aliases.path(n, isLocal), line, problem, source, action: (type, details = {}) => void report.actions.push({ type, line, ...details }) })
     }
     if (node.type === 'Identifier' && isReference(node, parent)) {
       const name = String(node.name)

@@ -18,10 +18,12 @@ export function describeAction(action: Action): string {
       return 'asks the user to choose from a list made while it runs'
     case 'renames': return `renames the note to ${given(action.value)}`
     case 'moves_to': return `moves the note to ${given(action.value)}`
+    case 'moves_other': return `moves another note to ${given(action.value)}`
     case 'creates_note': return `creates another note named ${given(action.value)}`
     case 'includes': return `inserts the content of ${given(action.value)}`
     case 'reads_clipboard': return 'reads the clipboard'
     case 'network': return `sends a network request to ${given(action.url)}`
+    case 'changes_note': return `changes this note (${String(action.method)})`
     case 'changes_vault': return `changes or deletes files in the vault (${String(action.method)})`
     case 'reads_vault': return `reads the vault (${String(action.method)})`
     case 'runs_command': return `runs the Obsidian command ${given(action.command)}`
@@ -29,6 +31,28 @@ export function describeAction(action: Action): string {
     default: return 'runs code that cannot be followed by reading it'
   }
 }
+
+/** Actions that reach outside the new note: a folder check must not list such a file as only "no problems". */
+const REACHES_OUT = ['network', 'changes_vault', 'moves_other', 'creates_note', 'runs_command', 'unreadable_code']
+/** Told beside them, because they show what may be sent or changed. */
+const TOLD_WITH_IT = ['reads_vault', 'reads_clipboard']
+const MAX_TOLD = 6
+const MAX_ACTION_CHARS = 240
+
+/** What a template does outside the new note, in one line, or undefined when it does nothing of the kind. */
+export function outsideActions(actions: Action[]): string | undefined {
+  const lines = (types: string[]) => actions.filter((a) => types.includes(a.type)).map((a) => {
+      const text = describeAction(a)
+      return `line ${a.line} ${text.length > MAX_ACTION_CHARS ? `${text.slice(0, MAX_ACTION_CHARS)}…` : text}`
+    })
+  const main = lines(REACHES_OUT)
+  if (!main.length) return undefined
+  const told = [...new Set([...main, ...lines(TOLD_WITH_IT)])]
+  return told.slice(0, MAX_TOLD).join('; ') + (told.length > MAX_TOLD ? `; and ${told.length - MAX_TOLD} more` : '')
+}
+
+/** The user functions a template runs: their files are not read by the check. */
+export const userFunctionsOf = (actions: Action[]): string[] => [...new Set(actions.filter((a) => a.type === 'user_script').map((a) => `tp.user.${String(a.name)}`))]
 
 export function problemLine(p: Problem): string {
   return `- line ${p.line} [${p.severity}] ${quote(p.snippet, 80)} - ${p.message}`
@@ -46,7 +70,7 @@ export function reportText(report: Report, context: ReportContext): string {
   const head = [`${path}${state}: ${commands} template command(s). ${problems.length ? `${totals(problems)}.` : 'No problems found by reading the code. The template was not run.'}`]
   if (!commands) return `${head[0]}\nThere is no Templater code in it, so Templater has nothing to do here.`
   if (setup.templatesFolder && !inTemplates) {
-    head.push(`This is not in the template folder ${quote(setup.templatesFolder)}. In an ordinary note the code stays as text until the user runs "Templater: Replace templates in the active file".`)
+    head.push(`This is not in the template folder ${quote(setup.templatesFolder)}. In an ordinary note <% %> code stays as text until the user runs "Templater: Replace templates in the active file".`)
   }
   const sections: string[][] = [
     head,

@@ -6,7 +6,8 @@ import { evaluate, memberPath, unknownValue } from './values'
 export type CallContext = {
   env: Environment
   vars: Map<string, ReturnType<typeof evaluate>>
-  declared: Set<string>
+  /** The path a node stands for, also through a name such as const { vault } = app. */
+  pathOf: (node: Node | undefined) => string[] | undefined
   line: number
   problem: ProblemFn
   action: (type: string, details?: Record<string, unknown>) => void
@@ -21,11 +22,9 @@ const CHANGES = ['create', 'createFolder', 'createBinary', 'modify', 'modifyBina
 const READS = ['getMarkdownFiles', 'getFiles', 'read', 'cachedRead']
 
 export function inspectCall(node: Node, parent: Node | undefined, context: CallContext): void {
-  const { env, vars, declared, line, problem, action, source } = context
+  const { env, vars, pathOf, line, problem, action, source } = context
   const callee = node.callee as Node | undefined
-  const path = memberPath(callee)?.join('.') ?? ''
-  const root = path.split('.')[0]
-  if (['tp', 'app', 'moment'].includes(root) && declared.has(root)) return
+  const path = pathOf(callee)?.join('.') ?? ''
   const args = (node.arguments as Node[] | undefined) ?? []
   const value = (index: number) => {
     const v = evaluate(args[index], env, vars)
@@ -54,10 +53,10 @@ export function inspectCall(node: Node, parent: Node | undefined, context: CallC
   if (path === 'app.commands.executeCommandById') action('runs_command', { command: value(0), code: source(args[0]) })
   if (/^app\.(?:vault|fileManager)\./.test(path)) {
     const method = path.split('.').at(-1) ?? ''
-    if (CHANGES.includes(method)) action('changes_vault', { method })
+    if (CHANGES.includes(method)) action(isThisNote(args[0], context) ? 'changes_note' : 'changes_vault', { method })
     if (READS.includes(method)) action('reads_vault', { method })
   }
-  const hiddenName = callee?.type === 'MemberExpression' && callee.computed && !memberPath(callee) && ['app', 'window'].includes(memberPath(callee.object as Node)?.[0] ?? '')
+  const hiddenName = callee?.type === 'MemberExpression' && callee.computed && !memberPath(callee) && ['app', 'window', 'globalThis'].includes(pathOf(callee.object as Node)?.[0] ?? '')
   if (['eval', 'Function', 'require'].includes(path) || node.type === 'ImportExpression' || (path === 'setTimeout' && typeof value(0) === 'string') || hiddenName) action('unreadable_code')
 
   if (['tp.system.suggester', 'tp.system.multi_suggester'].includes(path) && args.length === 1 && args[0].type !== 'SpreadElement') {
@@ -76,10 +75,20 @@ export function inspectCall(node: Node, parent: Node | undefined, context: CallC
   }
 }
 
+/** The file the template is run for, not another one. */
+function isThisNote(node: Node | undefined, { pathOf }: CallContext): boolean {
+  const path = (n: Node | undefined) => pathOf(n)?.join('.')
+  if (path(node) === 'tp.config.target_file') return true
+  if (node?.type !== 'CallExpression' || path(node.callee as Node) !== 'tp.file.find_tfile') return false
+  const [name] = node.arguments as Node[]
+  return ['tp.file.title', 'tp.file.path'].includes(path(name?.type === 'CallExpression' ? (name.callee as Node) : name) ?? '')
+}
+
 function checkName(path: string, args: Node[], parent: Node | undefined, context: CallContext, known: (index: number) => Record<string, unknown>): void {
   const { env, vars, line, problem, action } = context
   const index = path === 'tp.file.create_new' ? 1 : 0
-  action(NAMES[path], known(index))
+  const other = path === 'tp.file.move' && args.length > 1 && !isThisNote(args[1], context)
+  action(other ? 'moves_other' : NAMES[path], known(index))
   if (parent?.type === 'ExpressionStatement') problem('not_awaited_change', 'warning', line, `${path} is not waited for, so the lines after it can run too early. Write await ${path}(...).`)
   const invalid = path === 'tp.file.rename' ? /[\\/:*?"<>|]/g : /[\\:*?"<>|]/g
   const found = [...new Set(nameParts(args[index], env, vars).flatMap((part) => part.match(invalid) ?? []))]

@@ -15,7 +15,7 @@ const list = (values: string[]) => some(values.map((value) => quote(value)))
 export function overviewText(setup: Setup, files: FileEntry[]): string {
   const missing = (template: string) => (files.some((f) => !f.folder && (f.path === template || f.path === `${template}.md`)) ? '' : ' (file not found)')
   const folder = setup.templatesFolder
-  const templates = folder ? files.filter((f) => !f.folder && /\.md$/i.test(f.path) && isInside(f.path, folder)).map((f) => f.path).sort() : []
+  const templates = folder ? files.filter((f) => !f.folder && /\.(?:md|base|canvas)$/i.test(f.path) && isInside(f.path, folder)).map((f) => f.path).sort() : []
   const lines = [`Templater ${setup.version ?? UNKNOWN}.`]
   if (folder === undefined) lines.push(`Template folder: ${UNKNOWN}.`)
   else if (folder === '') lines.push('Template folder: not set (Settings → Templater → "Template folder location"). Ask the user where new templates should go.')
@@ -45,7 +45,7 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
     lines.push(
       setup.onlyMatching && setup.mode !== 'none'
         ? 'Only new notes that match a rule are processed.'
-        : 'A new note outside the template folder that contains <% %> code is run immediately, also a note you create.',
+        : 'A new note outside the template folder that contains <% %> code is run the moment it is created, also a note you create. In a note that only shows code examples, write each expression without the <% and %> tags, for example tp.date.now("YYYY-MM-DD"), and tell the user why.',
     )
     if (setup.ignored?.length) lines.push(`"Excluded folders": ${list(setup.ignored.map((r) => String(r.folder)))}.`)
   }
@@ -57,7 +57,7 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
   if (settings.length > MAX_SETTINGS_CHARS) lines.splice(0, lines.length, settings.slice(0, MAX_SETTINGS_CHARS), '(more settings not shown)')
   if (!folder) return lines.join('\n')
 
-  lines.push(`Templates (${templates.length}):`)
+  lines.push(templates.length ? `Templates (${templates.length}), names already in use:` : 'Templates: none yet.')
   let used = lines.join('\n').length + 80
   let shown = 0
   for (const path of templates) {
