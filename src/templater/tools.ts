@@ -61,6 +61,7 @@ export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: un
       now: ports.moment,
       moment: ports.moment,
       userFunctions: setup.userFunctions,
+      scriptsFolder: setup.scriptsFolder,
       isGlobal: ports.isGlobal,
       resolveLink: (link: string) => linkTarget(link) === '' || ports.resolve(linkTarget(link), file),
       titleKnown: !isInside(file, setup.templatesFolder),

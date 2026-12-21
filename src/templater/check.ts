@@ -2,12 +2,14 @@ import { api } from './api'
 import { collectBindings, isReference, walk } from './ast'
 import { inspectCall } from './calls'
 import { checkFrontmatter, ownProperties } from './frontmatter'
+import { quote } from './paths'
 import { buildProgram, type Node } from './program'
 import { scanTemplate } from './scan'
 import { evaluate, memberPath, unknownValue, type ValueEnvironment } from './values'
 
 export interface Environment extends ValueEnvironment {
   userFunctions?: string[]
+  scriptsFolder?: string
   resolveLink?: (link: string) => boolean
   /** Whether a bare name exists where templates run. Without it undeclared names are not reported. */
   isGlobal?: (name: string) => boolean
@@ -167,7 +169,7 @@ function inspectMember(node: Node, parents: Node[], line: number, env: Environme
     problem(stops ? 'unknown_member' : 'undefined_member', stops ? 'error' : 'warning', line, `${name} does not exist${stops ? ', so the whole template stops with an error' : ', so "undefined" is written'}. Existing: ${choices.join(', ')}.`)
   } else if (called && member && module[member] === 'property') problem('not_a_function', 'error', line, `${name} is a value, not a function, so the whole template stops with an error. Remove the parentheses: ${name}`)
   if (called && mod === 'user' && member && env.userFunctions && !env.userFunctions.includes(member)) {
-    problem('unknown_user_function', 'error', line, `There is no user function ${member}, so the whole template stops with an error. ${env.userFunctions.length ? `Existing: ${env.userFunctions.map((f) => `tp.user.${f}`).join(', ')}.` : 'This vault has no user functions.'}`)
+    problem('unknown_user_function', 'error', line, `There is no user function ${member} yet. Until ${env.scriptsFolder ? `${member}.js is saved in the script folder ${quote(env.scriptsFolder)}` : `${member}.js is saved in a script folder set in the Templater settings`}, the whole template stops with an error. ${env.userFunctions.length ? `Existing: ${env.userFunctions.map((f) => `tp.user.${f}`).join(', ')}.` : 'This vault has no user functions.'}`)
   }
 }
 

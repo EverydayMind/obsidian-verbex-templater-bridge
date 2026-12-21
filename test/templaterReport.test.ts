@@ -57,6 +57,9 @@ describe('check_template', () => {
     expect(text).toContain('moves the note to the result of')
     expect(text).toContain('replace_in_file')
   })
+  it('says where a user function that is still missing belongs', async () => {
+    expect((await run({ path: 'x.md', text: '<% tp.user.분기() %>' })).text).toContain('Until 분기.js is saved in the script folder "스크립트"')
+  })
   it('says a template without problems was not run and leaves out values that depend on the new name', async () => {
     const { text } = await run({ path: '템플릿/간단.md' })
     expect(text).toContain('No problems found by reading the code. The template was not run.')
