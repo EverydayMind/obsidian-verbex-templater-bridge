@@ -13,6 +13,9 @@ export interface MomentLike {
 export interface MomentFactory { (input?: string, format?: string): MomentLike; duration(value: string): unknown }
 export interface ValueEnvironment { notePath: string; titleKnown: boolean; now: MomentFactory; moment: MomentFactory }
 export const unknownValue = Symbol('unknown')
+/** Longer texts are not worked out: joining a text with itself again and again would fill the memory. */
+const MAX_VALUE_CHARS = 2000
+const short = (value: string) => (value.length > MAX_VALUE_CHARS ? unknownValue : value)
 type Value = string | number | boolean | null | MomentLike | typeof unknownValue
 
 export function memberPath(node: Node | undefined): string[] | undefined {
@@ -41,7 +44,7 @@ export function evaluate(node: Node | undefined, env: ValueEnvironment, vars: Ma
   }
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     const a = evaluate(node.left as Node, env, vars), b = evaluate(node.right as Node, env, vars)
-    if ((typeof a === 'string' || typeof a === 'number') && (typeof b === 'string' || typeof b === 'number')) return typeof a === 'string' || typeof b === 'string' ? String(a) + String(b) : a + b
+    if ((typeof a === 'string' || typeof a === 'number') && (typeof b === 'string' || typeof b === 'number')) return typeof a === 'string' || typeof b === 'string' ? short(String(a) + String(b)) : a + b
   }
   if (node.type === 'TemplateLiteral') {
     const quasis = node.quasis as Node[], expressions = node.expressions as Node[]
@@ -54,7 +57,7 @@ export function evaluate(node: Node | undefined, env: ValueEnvironment, vars: Ma
         result += String(v)
       }
     }
-    return result
+    return short(result)
   }
   const path = memberPath(node)
   if (path && vars.has(path[0]) && ['tp', 'moment', 'app'].includes(path[0])) return unknownValue

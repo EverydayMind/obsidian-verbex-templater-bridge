@@ -1,0 +1,725 @@
+{
+ "templater": "2.27.0",
+ "cases": [
+  {
+   "id": "defaultParam",
+   "template": "<%* const f = (a, b = a + 1) => a + b; tR += f(1) %>",
+   "stops": false
+  },
+  {
+   "id": "argumentsObj",
+   "template": "<%* function f() { return arguments.length } tR += f(1, 2) %>",
+   "stops": false
+  },
+  {
+   "id": "thisUse",
+   "template": "<% typeof this %>",
+   "stops": false
+  },
+  {
+   "id": "catchNoParam",
+   "template": "<%* try { throw 1 } catch { tR += \"x\" } %>",
+   "stops": false
+  },
+  {
+   "id": "catchDestr",
+   "template": "<%* try { throw new Error(\"m\") } catch ({ message }) { tR += message } %>",
+   "stops": false
+  },
+  {
+   "id": "laterFunction",
+   "template": "<% g() %><%* function g() { return \"ok\" } %>",
+   "stops": false
+  },
+  {
+   "id": "laterConst",
+   "template": "<% late %><%* const late = 1 %>",
+   "stops": true
+  },
+  {
+   "id": "blockScope",
+   "template": "<%* if (true) { let inner = 1 } %><% inner %>",
+   "stops": true
+  },
+  {
+   "id": "varInBlock",
+   "template": "<%* if (true) { var inner2 = 1 } %><% inner2 %>",
+   "stops": false
+  },
+  {
+   "id": "arrowScope",
+   "template": "<%* [1].forEach((q) => { const z = q }) %><% z %>",
+   "stops": true
+  },
+  {
+   "id": "paramLeak",
+   "template": "<%* const f = (zz) => zz; f(1) %><% zz %>",
+   "stops": true
+  },
+  {
+   "id": "classMembers",
+   "template": "<%* class A { static b = 3; get c() { return A.b } }; tR += new A().c %>",
+   "stops": false
+  },
+  {
+   "id": "shorthand",
+   "template": "<%* const a = 1, o = { a }; tR += o.a %>",
+   "stops": false
+  },
+  {
+   "id": "shorthandMissing",
+   "template": "<%* const o = { nope }; tR += 1 %>",
+   "stops": true
+  },
+  {
+   "id": "spread",
+   "template": "<%* const a = [1, 2], b = [...a, 3]; tR += b.join() %>",
+   "stops": false
+  },
+  {
+   "id": "nestedDestr",
+   "template": "<%* const { a: { b: [c] } } = { a: { b: [7] } }; tR += c %>",
+   "stops": false
+  },
+  {
+   "id": "destrDefault",
+   "template": "<%* const { a = 5 } = {}; tR += a %>",
+   "stops": false
+  },
+  {
+   "id": "forIn",
+   "template": "<%* for (const k in { x: 1 }) tR += k %>",
+   "stops": false
+  },
+  {
+   "id": "forOfNoDecl",
+   "template": "<%* for (k2 of [1, 2]) tR += k2 %>",
+   "stops": false
+  },
+  {
+   "id": "whileAssign",
+   "template": "<%* let i = 0; while (i < 3) { i++ } tR += i %>",
+   "stops": false
+  },
+  {
+   "id": "undeclaredUpdate",
+   "template": "<%* cnt++ %>",
+   "stops": true
+  },
+  {
+   "id": "undeclaredPlus",
+   "template": "<%* total += 1; tR += total %>",
+   "stops": true
+  },
+  {
+   "id": "typeofGuard",
+   "template": "<%* if (typeof nothere !== \"undefined\") { tR += nothere } else { tR += \"none\" } %>",
+   "stops": false
+  },
+  {
+   "id": "guardedAnd",
+   "template": "<% typeof nothere !== \"undefined\" && nothere %>",
+   "stops": false
+  },
+  {
+   "id": "newTarget",
+   "template": "<%* function F() { return new.target ? 1 : 2 } tR += typeof F %>",
+   "stops": false
+  },
+  {
+   "id": "taggedTemplate",
+   "template": "<%* const t = (s, ...v) => s.join('|') + v.join(); tR += t`a${1}b` %>",
+   "stops": false
+  },
+  {
+   "id": "regexLiteral",
+   "template": "<% \"a-b\".replace(/-/g, \"+\") %>",
+   "stops": false
+  },
+  {
+   "id": "percentInString",
+   "template": "<% \"100%\" %>",
+   "stops": false
+  },
+  {
+   "id": "closeInString",
+   "template": "<% \"a %> b\" %>",
+   "stops": true
+  },
+  {
+   "id": "openInString",
+   "template": "<% \"<% x\" %>",
+   "stops": false
+  },
+  {
+   "id": "commentClose",
+   "template": "<%* // note %>",
+   "stops": false
+  },
+  {
+   "id": "blockComment",
+   "template": "<%* /* a */ tR += 1 /* b */ %>",
+   "stops": false
+  },
+  {
+   "id": "commentExpr",
+   "template": "<%# comment %>x",
+   "stops": true
+  },
+  {
+   "id": "trailingComment",
+   "template": "<% 1 // one %>",
+   "stops": true
+  },
+  {
+   "id": "semicolonExpr",
+   "template": "<% tp.file.title; %>",
+   "stops": true
+  },
+  {
+   "id": "twoExprs",
+   "template": "<% tp.file.title, 1 %>",
+   "stops": false
+  },
+  {
+   "id": "objectExpr",
+   "template": "<% { a: 1 }.a %>",
+   "stops": false
+  },
+  {
+   "id": "ifSplit",
+   "template": "<%* if (1 < 2) { %>yes<%* } else { %>no<%* } %>",
+   "stops": false
+  },
+  {
+   "id": "forSplit",
+   "template": "<%* for (const x of [1, 2]) { %>- <% x %>\n<%* } %>",
+   "stops": false
+  },
+  {
+   "id": "fnSplit",
+   "template": "<%* const row = (x) => { %>[<% x %>]<%* } %><%* row(1); row(2) %>",
+   "stops": false
+  },
+  {
+   "id": "returnEarly",
+   "template": "a<%* return %>b",
+   "stops": false
+  },
+  {
+   "id": "returnExpr",
+   "template": "<%* return \"zz\" %>",
+   "stops": false
+  },
+  {
+   "id": "awaitArrow",
+   "template": "<%* const f = async () => 3; tR += await f() %>",
+   "stops": false
+  },
+  {
+   "id": "awaitInMap",
+   "template": "<%* const r = await Promise.all([1, 2].map(async (x) => x * 2)); tR += r.join() %>",
+   "stops": false
+  },
+  {
+   "id": "awaitInPlainFn",
+   "template": "<%* const f = () => { return await tp.system.prompt(\"a\") } %>",
+   "stops": true
+  },
+  {
+   "id": "optionalCall",
+   "template": "<% tp.user.none?.() ?? \"x\" %>",
+   "stops": false
+  },
+  {
+   "id": "optionalMember",
+   "template": "<% tp.none?.x ?? \"y\" %>",
+   "stops": false
+  },
+  {
+   "id": "tpAlias",
+   "template": "<%* const s = tp.system; const v = await s.prompt(\"a\"); tR += v %>",
+   "stops": false
+  },
+  {
+   "id": "tpDestr",
+   "template": "<%* const { title, folder } = tp.file; tR += title + typeof folder %>",
+   "stops": false
+  },
+  {
+   "id": "tpDestrMissing",
+   "template": "<%* const { today } = tp.date; tR += typeof today %>",
+   "stops": false
+  },
+  {
+   "id": "tpDestrMissingCall",
+   "template": "<%* const { today } = tp.date; tR += today() %>",
+   "stops": true
+  },
+  {
+   "id": "tpBracket",
+   "template": "<% tp[\"date\"][\"now\"](\"YYYY\") %>",
+   "stops": false
+  },
+  {
+   "id": "tpBracketVar",
+   "template": "<%* const k = \"date\"; tR += tp[k].now(\"YYYY\") %>",
+   "stops": false
+  },
+  {
+   "id": "tpShadow",
+   "template": "<%* const f = (tp) => tp.date.today(); tR += f({ date: { today: () => \"ok\" } }) %>",
+   "stops": false
+  },
+  {
+   "id": "tRassign",
+   "template": "<%* tR = \"only\" %>",
+   "stops": false
+  },
+  {
+   "id": "tRread",
+   "template": "abc<%* tR += tR.length %>",
+   "stops": false
+  },
+  {
+   "id": "momentGlobal",
+   "template": "<% moment().format(\"YYYY\") %>",
+   "stops": false
+  },
+  {
+   "id": "appGlobal",
+   "template": "<% app.vault.getName().length > 0 %>",
+   "stops": false
+  },
+  {
+   "id": "noticeGlobal",
+   "template": "<%* tR += typeof Notice %>",
+   "stops": false
+  },
+  {
+   "id": "windowProp",
+   "template": "<% window.nope %>",
+   "stops": false
+  },
+  {
+   "id": "dvUse",
+   "template": "<% dv.pages().length %>",
+   "stops": true
+  },
+  {
+   "id": "frontHyphen",
+   "template": "<% tp.frontmatter[\"status\"] %>",
+   "stops": false
+  },
+  {
+   "id": "frontMinus",
+   "template": "<% tp.frontmatter.my-key %>",
+   "stops": true
+  },
+  {
+   "id": "frontKorean",
+   "template": "<% tp.frontmatter.상태 ?? \"없음\" %>",
+   "stops": false
+  },
+  {
+   "id": "nullOutput",
+   "template": "<% null %>",
+   "stops": false
+  },
+  {
+   "id": "undefOutput",
+   "template": "<% undefined %>",
+   "stops": false
+  },
+  {
+   "id": "zeroOutput",
+   "template": "<% 0 %>",
+   "stops": false
+  },
+  {
+   "id": "emptyString",
+   "template": "<% \"\" %>x",
+   "stops": false
+  },
+  {
+   "id": "arrayOutput",
+   "template": "<% [1, 2] %>",
+   "stops": false
+  },
+  {
+   "id": "objectOutput",
+   "template": "<% ({ a: 1 }) %>",
+   "stops": false
+  },
+  {
+   "id": "promiseOutput",
+   "template": "<% tp.file.include(\"[[없음]]\") %>",
+   "stops": true
+  },
+  {
+   "id": "includeMissing",
+   "template": "<% await tp.file.include(\"[[정말없음]]\") %>",
+   "stops": true
+  },
+  {
+   "id": "cursorTwice",
+   "template": "<% tp.file.cursor(1) %> <% tp.file.cursor(1) %>",
+   "stops": false
+  },
+  {
+   "id": "cursorNoCall",
+   "template": "<% tp.file.cursor %>",
+   "stops": false
+  },
+  {
+   "id": "selectionCall",
+   "template": "<% tp.file.selection() %>",
+   "stops": true
+  },
+  {
+   "id": "titleCall",
+   "template": "<% tp.file.title() %>",
+   "stops": true
+  },
+  {
+   "id": "contentLen",
+   "template": "<% tp.file.content.length > 0 %>",
+   "stops": false
+  },
+  {
+   "id": "tagsJoin",
+   "template": "<% tp.file.tags.join() %>x",
+   "stops": false
+  },
+  {
+   "id": "folderProp",
+   "template": "<% tp.file.folder.length %>",
+   "stops": false
+  },
+  {
+   "id": "dateNoCall",
+   "template": "<% tp.date.now %>",
+   "stops": false
+  },
+  {
+   "id": "dateFormatOnly",
+   "template": "<% tp.date.now(\"dddd\", \"P-1M\") %>",
+   "stops": false
+  },
+  {
+   "id": "dateBadOffset",
+   "template": "<% tp.date.now(\"YYYY\", \"tomorrow\") %>",
+   "stops": false
+  },
+  {
+   "id": "weekdayBad",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD\") %>",
+   "stops": true
+  },
+  {
+   "id": "dateNumberFormat",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", 7, \"2026-01-01\", \"YYYY-MM-DD\") %>",
+   "stops": false
+  },
+  {
+   "id": "dateFmtMismatch",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", 7, \"2026/01/01\", \"YYYY-MM-DD\") %>",
+   "stops": false
+  },
+  {
+   "id": "whitespaceTrim",
+   "template": "a\n<%_ 1 _%>\nb",
+   "stops": false
+  },
+  {
+   "id": "dashTrim",
+   "template": "a\n<%- 1 -%>\nb",
+   "stops": false
+  },
+  {
+   "id": "newlineInTag",
+   "template": "<%\n1\n%>",
+   "stops": false
+  },
+  {
+   "id": "exec2",
+   "template": "<%*\nlet a = 1\nlet b = a\n(b)\n%>",
+   "stops": true
+  },
+  {
+   "id": "asiHazard",
+   "template": "<%* const a = \"x\"\n[1].forEach(() => {}) %>",
+   "stops": true
+  },
+  {
+   "id": "unclosedTag",
+   "template": "text <% tp.file.title",
+   "stops": true
+  },
+  {
+   "id": "strayClose",
+   "template": "text %> more",
+   "stops": false
+  },
+  {
+   "id": "nestedTag",
+   "template": "<% <% 1 %> %>",
+   "stops": true
+  },
+  {
+   "id": "htmlEntity",
+   "template": "<% 1 &lt; 2 %>",
+   "stops": true
+  },
+  {
+   "id": "smartQuote",
+   "template": "<% tp.date.now(“YYYY”) %>",
+   "stops": true
+  },
+  {
+   "id": "dup",
+   "template": "<%* const a = 1 %><%* const a = 2 %>",
+   "stops": true
+  },
+  {
+   "id": "importStmt",
+   "template": "<%* export const a = 1 %>",
+   "stops": true
+  },
+  {
+   "id": "bigNum",
+   "template": "<% 10n ** 3n %>",
+   "stops": false
+  },
+  {
+   "id": "logical",
+   "template": "<%* let a = null; a ??= 5; tR += a %>",
+   "stops": false
+  },
+  {
+   "id": "labelled",
+   "template": "<%* outer: for (const i of [1, 2]) { for (;;) { continue outer } } tR += \"k\" %>",
+   "stops": false
+  },
+  {
+   "id": "generator",
+   "template": "<%* function* g() { yield 1 } tR += [...g()].join() %>",
+   "stops": false
+  },
+  {
+   "id": "switchCase",
+   "template": "<%* switch (1) { case 1: tR += \"one\" } %>",
+   "stops": false
+  },
+  {
+   "id": "intl",
+   "template": "<% new Intl.NumberFormat(\"ko-KR\").format(1234) %>",
+   "stops": false
+  },
+  {
+   "id": "json",
+   "template": "<% JSON.stringify({ a: 1 }) %>",
+   "stops": false
+  },
+  {
+   "id": "propsFirstThenBlock",
+   "template": "---\ntitle: <% name %>\n---\n<%* const name = await tp.system.prompt(\"이름\") %>\n# <% name %>",
+   "stops": true
+  },
+  {
+   "id": "blockThenProps",
+   "template": "<%* const name = await tp.system.prompt(\"이름\") -%>\n---\ntitle: <% name %>\n---\n# <% name %>",
+   "stops": false
+  },
+  {
+   "id": "letLater",
+   "template": "<%* tR += v; let v = 2 %>",
+   "stops": true
+  },
+  {
+   "id": "varLater",
+   "template": "[<% v2 %>]<%* var v2 = 2 %>",
+   "stops": false
+  },
+  {
+   "id": "varLoop",
+   "template": "<%* for (let i = 0; i < 2; i++) { if (i) tR += w; var w = i + 5 } %>",
+   "stops": false
+  },
+  {
+   "id": "selfInit",
+   "template": "<%* const s = s + 1 %>",
+   "stops": true
+  },
+  {
+   "id": "fnUsesLater",
+   "template": "<%* const f = () => late2; const late2 = 4; tR += f() %>",
+   "stops": false
+  },
+  {
+   "id": "fnUsesLaterEarlyCall",
+   "template": "<%* const f = () => late3; tR += f(); const late3 = 4 %>",
+   "stops": true
+  },
+  {
+   "id": "patternOk",
+   "template": "<%* const { a, b = a } = { a: 1 }; tR += b %>",
+   "stops": false
+  },
+  {
+   "id": "patternLater",
+   "template": "<% p1 %><%* const [p1] = [1] %>",
+   "stops": true
+  },
+  {
+   "id": "classLater",
+   "template": "<%* new K(); class K {} %>",
+   "stops": true
+  },
+  {
+   "id": "shadowOk",
+   "template": "<%* const q = 1; { const q = 2; tR += q } tR += q %>",
+   "stops": false
+  },
+  {
+   "id": "innerLater",
+   "template": "<%* const r = 1; { tR += r; const r = 2 } %>",
+   "stops": true
+  },
+  {
+   "id": "closureLoop",
+   "template": "<%* for (const n of [1, 2]) { const m = n * 2; tR += m } %>",
+   "stops": false
+  },
+  {
+   "id": "callOrFallback",
+   "template": "<% tp.file.typo() || \"fallback\" %>",
+   "stops": true
+  },
+  {
+   "id": "optionalCallGuard",
+   "template": "<% tp.file.typo?.() ?? \"x\" %>",
+   "stops": false
+  },
+  {
+   "id": "optionalOnlyOnModule",
+   "template": "<% tp.file?.typo() %>",
+   "stops": true
+  },
+  {
+   "id": "ifGuard",
+   "template": "<%* if (tp.user.none) { tR += tp.user.none() } else { tR += \"x\" } %>",
+   "stops": false
+  },
+  {
+   "id": "andGuard",
+   "template": "<% tp.file.typo && tp.file.typo() %>",
+   "stops": false
+  },
+  {
+   "id": "ternaryGuard",
+   "template": "<% tp.file.typo ? tp.file.typo() : \"x\" %>",
+   "stops": false
+  },
+  {
+   "id": "promiseThenBracket",
+   "template": "<% tp.system.prompt(\"a\")[\"then\"]((x) => x + \"!\") %>",
+   "stops": false
+  },
+  {
+   "id": "promiseTrimBracket",
+   "template": "<% tp.system.prompt(\"a\")[\"trim\"]() %>",
+   "stops": true
+  },
+  {
+   "id": "weekdayNoDay",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD\") %>",
+   "stops": true
+  },
+  {
+   "id": "weekdayText",
+   "template": "<% tp.date.weekday(\"YYYY-MM-DD\", \"1\") %>",
+   "stops": false
+  },
+  {
+   "id": "parenTernary",
+   "template": "<% (tp.file.title ? \"a\" : \"b\") %>",
+   "stops": false
+  },
+  {
+   "id": "parenAwait",
+   "template": "<% (await tp.system.prompt(\"a\")).trim() %>",
+   "stops": false
+  },
+  {
+   "id": "awaitDouble",
+   "template": "<% await tp.system.prompt(\"a\") %>",
+   "stops": false
+  },
+  {
+   "id": "joinTrick",
+   "template": "<% 1) + (2 %>",
+   "stops": false
+  },
+  {
+   "id": "compoundLogical",
+   "template": "<%* let u; u ||= 3; tR += u %>",
+   "stops": false
+  },
+  {
+   "id": "undeclaredLogical",
+   "template": "<%* uu ??= 3 %>",
+   "stops": true
+  },
+  {
+   "id": "assignThenUse",
+   "template": "<%* rows = [1, 2]; for (r of rows) tR += r %>",
+   "stops": false
+  },
+  {
+   "id": "fnAssignGlobal",
+   "template": "<%* function s() { g1 = 5 } s(); tR += g1 %>",
+   "stops": false
+  },
+  {
+   "id": "getterName",
+   "template": "<%* const o = { get name1() { return 1 } }; tR += o.name1 %>",
+   "stops": false
+  },
+  {
+   "id": "dateShadow",
+   "template": "<%* const date = moment(); tR += date.format(\"YYYY\") %>",
+   "stops": false
+  },
+  {
+   "id": "fileShadow",
+   "template": "<%* const file = tp.file.find_tfile(\"없음\"); tR += file === null || file === undefined %>",
+   "stops": false
+  },
+  {
+   "id": "systemNoTp",
+   "template": "<%* const x = await system.prompt(\"a\") %>",
+   "stops": true
+  },
+  {
+   "id": "dateNoTp",
+   "template": "<% date.now(\"YYYY\") %>",
+   "stops": true
+  },
+  {
+   "id": "multiLineChain",
+   "template": "<%*\nconst d = moment()\n  .add(1, \"days\")\n  .format(\"YYYY\")\ntR += d\n%>",
+   "stops": false
+  },
+  {
+   "id": "templateNested",
+   "template": "<%* const items = ['a']; tR += `${items.map((i) => `- ${i}`).join('\\n')}` %>",
+   "stops": false
+  },
+  {
+   "id": "asyncIife",
+   "template": "<%* await (async () => { tR += \"k\" })() %>",
+   "stops": false
+  }
+ ]
+}

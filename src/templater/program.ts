@@ -1,4 +1,4 @@
-import { parse, parseExpressionAt } from 'acorn'
+import { parse } from 'acorn'
 import type { Tag } from './scan'
 
 export interface Node { type: string; start: number; end: number; [key: string]: unknown }
@@ -22,10 +22,9 @@ export function buildProgram(text: string, tags: Tag[]): ProgramResult {
     if (tag.kind === 'interpolation') {
       let valid = true
       try {
-        const expr = parseExpressionAt(tag.code, 0, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true })
-        if (tag.code.slice(expr.end).trim()) throw new Error('Extra tokens')
-        expressions.set(tag, expr as unknown as Node)
-      } catch {
+        expressions.set(tag, parseTagExpression(tag.code))
+      } catch (error) {
+        rethrowTooDeep(error)
         valid = false
         const message = `${expressionHint(tag.code)} As it is, the whole template stops with an error.`
         errors.push({ code: 'expression_syntax', line: tag.line, offset: tag.start, message })
@@ -48,6 +47,7 @@ export function buildProgram(text: string, tags: Tag[]): ProgramResult {
     const ast = parse(program, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true }) as unknown as Node
     return { ast, expressions, errors, map }
   } catch (error) {
+    rethrowTooDeep(error)
     const offset = map[(error as { pos?: number }).pos ?? 0] ?? text.length
     const reason = String((error as Error).message).replace(/\s*\(\d+:\d+\)$/, '')
     errors.push({
@@ -58,6 +58,20 @@ export function buildProgram(text: string, tags: Tag[]): ProgramResult {
     })
     return { expressions, errors, map }
   }
+}
+
+/** Code nested deeper than the stack allows is not a syntax error of the template. */
+function rethrowTooDeep(error: unknown): void {
+  if (error instanceof RangeError || /stack space/.test(String((error as Error).message))) throw new RangeError('Nested too deeply')
+}
+
+/** Reads the code of a <% %> tag the way the engine embeds it. */
+function parseTagExpression(code: string): Node {
+  const program = parse(`(await (${code}))`, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true }) as unknown as { body: Node[] }
+  const [statement] = program.body
+  if (program.body.length !== 1 || statement.type !== 'ExpressionStatement') throw new Error('Not one expression')
+  const root = statement.expression as Node
+  return root.type === 'AwaitExpression' ? (root.argument as Node) : root
 }
 
 function expressionHint(code: string): string {

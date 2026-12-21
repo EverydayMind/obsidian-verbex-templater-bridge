@@ -93,6 +93,20 @@ describe('check_template', () => {
     expect(folder.text).toContain('30 more files not checked')
     expect(folder.evidence).toHaveLength(100)
   })
+  it('refuses code nested deeper than it can follow instead of calling it an error of the template', async () => {
+    const deep = `<% ${'('.repeat(20000)}1${')'.repeat(20000)} %>`
+    expect(await failure({ path: 'x.md', text: deep })).toMatchObject({ code: 'SOURCE_LIMIT', message: expect.stringContaining('nested too deeply') as string })
+    const folder = await checkTemplateTool(ports({ files: () => [{ path: '깊음', folder: true }, { path: '깊음/a.md', folder: false }], read: async () => deep }), setup(), { path: '깊음' })
+    expect(folder.text).toContain('nested too deeply (1): 깊음/a.md')
+    const doubling = `<%* const a0 = "xxxxxxxxxx"; ${Array.from({ length: 40 }, (_, i) => `const a${i + 1} = a${i} + a${i};`).join(' ')} -%>\n<% a40 %>`
+    expect((await run({ path: 'x.md', text: doubling })).text).toContain('No problems found')
+  })
+  it('stops at the first file after a cancelled read', async () => {
+    let count = 0
+    const call = checkTemplateTool(ports({ read: async (path) => { count++; return notes[path] } }), setup(), { path: '템플릿' }, () => count > 0)
+    await expect(call).rejects.toMatchObject({ code: 'CANCELLED' })
+    expect(count).toBe(1)
+  })
   it('gives usable errors', async () => {
     expect(await failure({ path: '없는 폴더/간단.md' })).toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('템플릿/간단.md') as string })
     expect((await failure({ path: '전혀없음' })).message).toContain('templater_overview')
@@ -127,6 +141,21 @@ describe('templater_overview', () => {
     expect(overviewText(setup(null), entries)).toContain('not used while the setting above is off')
     expect(overviewText(setup(null, { templates_folder: '' }), entries)).toContain('Ask the user')
     expect(overviewText(setup(null, { templates_folder: 3 }), entries)).toContain('Template folder: unknown')
+  })
+  it('does not call a device setting off when it cannot be read', () => {
+    const broken = readEnvironment({ ...app({}), loadLocalStorage: () => { throw new Error('no') } }, [])
+    expect(broken.system).toBeUndefined()
+    expect(broken.userFunctions).toBeUndefined()
+    expect(overviewText(broken, entries)).toContain('creation"): unknown')
+    expect(setup(null).trigger).toBe(false)
+    expect(setup(null, { trigger_on_file_creation: true }).trigger).toBe(true)
+  })
+  it('keeps the template names when the settings are very long', () => {
+    const pairs = Array.from({ length: 100 }, (_, i) => [`function_${i}${'x'.repeat(70)}`, ''])
+    const text = overviewText(setup({ enable_system_commands: true }, { templates_pairs: pairs }), entries)
+    expect(text.length).toBeLessThanOrEqual(6000)
+    expect(text).toContain('and 60 more')
+    expect(text).toContain('- 템플릿/간단.md')
   })
   it('stays inside its limit with many long names', () => {
     const many = Array.from({ length: 300 }, (_, i) => ({ path: `템플릿/${'긴 이름 '.repeat(12)}${i}.md`, folder: false }))

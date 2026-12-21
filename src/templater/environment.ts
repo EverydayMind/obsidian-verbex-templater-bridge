@@ -8,17 +8,24 @@ const rules = (v: unknown, keys: string[]): Obj[] | undefined => Array.isArray(v
 export type Setup = ReturnType<typeof readEnvironment>
 export function readEnvironment(app: unknown, files: string[]) {
   let plugin: Obj | undefined, settings: Obj | undefined, local: Obj | undefined
+  let localKnown = false
   try {
     const a = obj(app)
     plugin = obj(obj(obj(a?.plugins)?.plugins)?.['templater-obsidian'])
     settings = obj(plugin?.settings)
     const load = a?.loadLocalStorage
-    local = typeof load === 'function' ? obj(load.call(app, 'templater-local-settings')) : undefined
+    const stored: unknown = typeof load === 'function' ? load.call(app, 'templater-local-settings') : undefined
+    local = obj(stored)
+    localKnown = stored === null || local !== undefined
   } catch { /* unknown fields */ }
   const folder = str(settings?.user_scripts_folder)
   const pairs = settings?.templates_pairs
   const names = Array.isArray(pairs) && pairs.every(p => Array.isArray(p) && p.length === 2 && p.every((x: unknown) => typeof x === 'string')) ? (pairs as string[][]).map(p => p[0]) : undefined
-  const localBool = (key: string) => local?.[key] === undefined ? false : bool(local[key])
+  /** Kept per device; older versions kept it in the plugin settings. Not stored means off, not readable means unknown. */
+  const localBool = (key: string) => {
+    if (local?.[key] !== undefined) return bool(local[key])
+    return bool(settings?.[key]) ?? (localKnown ? false : undefined)
+  }
   const system = localBool('enable_system_commands')
   const scripts = folder === undefined ? undefined : folder === '' ? [] : files.filter(p => p.startsWith(`${folder.replace(/\/$/, '')}/`) && /\.js$/i.test(p)).map(p => (p.split('/').pop() ?? '').replace(/\.js$/i, ''))
   const userFunctions = scripts && (system === false || system === true && names) ? [...new Set([...scripts, ...(system ? names ?? [] : [])])].sort() : undefined

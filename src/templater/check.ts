@@ -25,8 +25,11 @@ export function checkTemplate(text: string, env: Environment): Report {
   const report: Report = { problems: [], actions: [], values: [] }
   const scan = scanTemplate(text)
   const lines = text.split(/\r?\n/)
+  const seen = new Set<string>()
   const problem: ProblemFn = (code, severity, line, message) => {
-    if (report.problems.some((p) => p.code === code && p.line === line && p.message === message)) return
+    const key = `${line} ${code} ${message}`
+    if (seen.has(key)) return
+    seen.add(key)
     report.problems.push({ code, severity, line, snippet: (lines[line - 1] ?? '').trim().slice(0, 80), message })
   }
   if (scan.unclosed) problem('unclosed_tag', 'error', scan.unclosed.line, 'This <% has no closing %>, so the whole template stops with an error. Add %> at the end of this tag.')
@@ -41,7 +44,7 @@ export function checkTemplate(text: string, env: Environment): Report {
   const ast = built.ast
   if (!ast) return finish(report)
 
-  const { declared, counts, changed } = collectBindings(ast)
+  const { declared, fixed, resolves, early } = collectBindings(ast)
   const vars = new Map<string, ReturnType<typeof evaluate>>()
   const promises = new Set<string>()
   for (const name of ['tp', 'moment', 'app']) if (declared.has(name)) vars.set(name, unknownValue)
@@ -56,8 +59,8 @@ export function checkTemplate(text: string, env: Environment): Report {
       const name = String((node.id as Node).name)
       const init = node.init as Node | undefined
       const value = evaluate(init, env, vars)
-      if (value !== unknownValue && counts.get(name) === 1 && !changed.has(name)) vars.set(name, value)
-      if (init && isAsyncCall(init) && !declared.has('tp')) promises.add(name)
+      if (value !== unknownValue && fixed(name)) vars.set(name, value)
+      if (init && isAsyncCall(init) && fixed(name) && !declared.has('tp')) promises.add(name)
     }
     if (node.type === 'MemberExpression' && !declared.has('tp') && !(parent?.type === 'MemberExpression' && parent.object === node)) inspectMember(node, parents, line, env, own, problem)
     if (['CallExpression', 'NewExpression', 'ImportExpression'].includes(node.type)) {
@@ -66,15 +69,22 @@ export function checkTemplate(text: string, env: Environment): Report {
     if (node.type === 'Identifier' && isReference(node, parent)) {
       const name = String(node.name)
       if (promises.has(name) && isTextUse(parents)) problem('missing_await', 'warning', line, `${name} is still waiting for its value here, so [object Promise] is written. Put await where ${name} is set: const ${name} = await ...`)
-      const known = declared.has(name) || changed.has(name) || ENGINE_NAMES.includes(name) || !env.isGlobal || env.isGlobal(name)
+      const above = early(node, parents)
+      if (above) {
+        const effect = above === 'error' ? 'so the whole template stops with an error' : 'so "undefined" is written'
+        problem('used_before_set', above === 'error' ? 'error' : 'warning', line, `${name} is used above the code that sets it, ${effect}. Move the <%* %> block that sets ${name} above this line. If that is above the properties, end the block with -%>.`)
+      }
+      const known = ENGINE_NAMES.includes(name) || !env.isGlobal || env.isGlobal(name) || resolves(name, parents) || isCaught(parents)
       const reported = /^(date|file|system|frontmatter)$/.test(name) && parent?.type === 'MemberExpression'
-      if (!known && !reported && !(parent?.type === 'UnaryExpression' && parent.operator === 'typeof')) {
-        problem('unknown_name', 'error', line, `${name} is not defined, so the whole template stops with an error. ${suggestName(name)}`)
+      if (!known && !reported) {
+        const hint = declared.has(name) ? `It is set inside { } or a function and does not exist here. Set it before that block: <%* let ${name}; ... -%>` : suggestName(name)
+        problem('unknown_name', 'error', line, `${name} is not defined, so the whole template stops with an error. ${hint}`)
       }
     }
     if (isAsyncCall(node) && !declared.has('tp')) inspectPromise(node, parents, line, source, problem)
   })
 
+  const failing = new Set(report.problems.filter((p) => ['unknown_name', 'used_before_set'].includes(p.code)).map((p) => p.line))
   for (const tag of scan.tags) {
     const expr = built.expressions.get(tag)
     if (tag.dynamic) {
@@ -82,7 +92,7 @@ export function checkTemplate(text: string, env: Environment): Report {
       const numeric = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value)))
       problem('dynamic_command', numeric ? 'info' : 'warning', tag.line, 'In a template <%+ %> does not stay as live code: it is calculated once, as a number, so a date or text becomes NaN. Remove the +.')
     }
-    if (!expr || expr.type === 'Literal') continue
+    if (!expr || expr.type === 'Literal' || failing.has(tag.line)) continue
     const value = evaluate(expr, env, vars)
     if (value !== unknownValue && (value === null || typeof value !== 'object')) report.values.push({ line: tag.line, code: tag.code.trim(), value })
   }
@@ -122,16 +132,18 @@ function locator(text: string, tags: ReturnType<typeof scanTemplate>['tags'], ma
 function inspectMember(node: Node, parents: Node[], line: number, env: Environment, own: Set<string>, problem: ProblemFn): void {
   const path = memberPath(node)
   if (!path || path[0] !== 'tp' || path.length < 2) return
-  const guarded = parents.some((p) => p.type === 'ChainExpression' || p.type === 'LogicalExpression' || (p.type === 'UnaryExpression' && p.operator === 'typeof') || (p.type === 'IfStatement' && p.test === node))
-  if (guarded) return
   const [, mod, member] = path
+  const parent = parents.at(-1)
+  const called = parent?.type === 'CallExpression' && parent.callee === node
+  const module = Object.hasOwn(api, mod) ? api[mod] : undefined
+  const handled = called
+    ? parent.optional === true || (!module && node.optional === true)
+    : parents.some((p) => p.type === 'ChainExpression' || p.type === 'LogicalExpression' || (p.type === 'UnaryExpression' && p.operator === 'typeof') || ((p.type === 'IfStatement' || p.type === 'ConditionalExpression') && p.test === node))
+  if (handled || isTestedFirst(node, path, parents)) return
   if (mod === 'frontmatter' && member && own.has(member)) {
     problem('own_property', 'warning', line, `tp.frontmatter reads the note as it was before this template, so in a new note tp.frontmatter.${member} is undefined. Keep the value in a variable first (<%* const value = await tp.system.prompt("...") -%>) and write <% value %> in both places.`)
   }
   if (path.length > 3 && mod !== 'user') return
-  const parent = parents.at(-1)
-  const called = parent?.type === 'CallExpression' && parent.callee === node
-  const module = Object.hasOwn(api, mod) ? api[mod] : undefined
   const exists = module && (member === undefined || FREE_MODULES.includes(mod) || Object.hasOwn(module, member))
   const name = path.join('.')
   if (!exists) {
@@ -141,6 +153,24 @@ function inspectMember(node: Node, parents: Node[], line: number, env: Environme
   if (called && mod === 'user' && member && env.userFunctions && !env.userFunctions.includes(member)) {
     problem('unknown_user_function', 'error', line, `There is no user function ${member}, so the whole template stops with an error. ${env.userFunctions.length ? `Existing: ${env.userFunctions.map((f) => `tp.user.${f}`).join(', ')}.` : 'This vault has no user functions.'}`)
   }
+}
+
+/** `if (tp.user.x) tp.user.x()` and `tp.x && tp.x.y`: the code looks whether it exists before it uses it. */
+function isTestedFirst(node: Node, path: string[], parents: Node[]): boolean {
+  const name = `${path.join('.')}.`
+  const mentions = (test: Node) => {
+    let found = false
+    walk(test, (inner) => {
+      const tested = memberPath(inner)
+      if (tested && tested.length > 1 && name.startsWith(`${tested.join('.')}.`)) found = true
+    })
+    return found
+  }
+  return parents.some((p, i) => {
+    const child = parents[i + 1] ?? node
+    if (p.type === 'LogicalExpression') return child === p.right && mentions(p.left as Node)
+    return (p.type === 'IfStatement' || p.type === 'ConditionalExpression') && child !== p.test && mentions(p.test as Node)
+  })
 }
 
 function isAsyncCall(node: Node): boolean {
@@ -153,8 +183,9 @@ function inspectPromise(node: Node, parents: Node[], line: number, source: (node
   const parent = parents.at(-1)
   const call = (source(node) ?? '').slice(0, 80)
   if (parent?.type === 'MemberExpression' && parent.object === node) {
-    const member = String((parent.property as Node).name)
-    if (!['then', 'catch', 'finally'].includes(member)) problem('missing_await', 'error', line, `The answer is not there yet when .${member} is used, so the whole template stops with an error. Write (await ${call}).${member}`)
+    const property = parent.property as Node
+    const member = parent.computed ? property.value : property.name
+    if (typeof member === 'string' && !['then', 'catch', 'finally'].includes(member)) problem('missing_await', 'error', line, `The answer is not there yet when .${member} is used, so the whole template stops with an error. Write (await ${call}).${member}`)
   } else if (isTextUse(parents)) problem('missing_await', 'warning', line, `Without await this writes [object Promise]. Write await ${call}`)
 }
 
@@ -171,6 +202,11 @@ function isTextUse(parents: Node[]): boolean {
     if (p.type === 'VariableDeclarator' || p.type.endsWith('Statement')) break
   }
   return false
+}
+
+/** Inside try { } with a catch an error does not stop the template. */
+function isCaught(parents: Node[]): boolean {
+  return parents.some((p, i) => p.type === 'TryStatement' && !!p.handler && parents[i + 1] === p.block)
 }
 
 function suggestName(name: string): string {

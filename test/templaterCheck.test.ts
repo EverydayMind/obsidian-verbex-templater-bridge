@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import moment from 'moment'
 import 'moment/locale/ko'
+import codeCases from './fixtures/templater-2.27.0-code.json'
 import fixture from './fixtures/templater-2.27.0.json'
 import { checkTemplate } from '../src/templater/check'
 import type { MomentFactory } from '../src/templater/values'
@@ -159,5 +160,43 @@ describe('names and properties', () => {
     const actions = checkTemplate('<%* const u = await tp.system.prompt("주소"); await requestUrl(u + "/x"); await tp.file.move("회의/" + u) %>', known).actions
     expect(actions.find((a) => a.type === 'network')?.code).toBe('u + "/x"')
     expect(actions.find((a) => a.type === 'moves_to')?.code).toBe('"회의/" + u')
+  })
+})
+
+describe('code that Templater 2.27 ran', () => {
+  const known = { ...env, isGlobal: (name: string) => name in globalThis || ['window', 'Notice'].includes(name) }
+  // Only running the template shows these: an order of lines, a file that is missing, an open editor.
+  const unseen = ['tpDestrMissingCall', 'promiseOutput', 'includeMissing', 'selectionCall', 'asiHazard', 'fnUsesLaterEarlyCall']
+  for (const item of codeCases.cases) it(item.id, () => {
+    const errors = checkTemplate(item.template, known).problems.filter((p) => p.severity === 'error').map((p) => p.code)
+    if (item.stops && !unseen.includes(item.id)) expect(errors).not.toEqual([])
+    else expect(errors).toEqual([])
+  })
+  it('says where a name set inside a block exists', () => {
+    expect(checkTemplate('<%* if (true) { const a = 1 } -%>\n<% a %>', known).problems[0].message).toContain('inside { }')
+  })
+  it('does not mix up a parameter with a variable of the same name', () => {
+    expect(checkTemplate('<%* const x = tp.system.prompt("a"); const f = (x) => "b" + x; tR += f(await x) %>', known).problems).toEqual([])
+  })
+  it('says to move the block when a name is used above it, and gives no value for that line', () => {
+    const report = checkTemplate('---\ntitle: <% name %>\n---\n<%* const name = "a" %>\n# <% name %>', known)
+    expect(report.problems.map((p) => [p.code, p.line])).toEqual([['used_before_set', 2]])
+    expect(report.problems[0].message).toContain('-%>')
+    expect(report.values.map((v) => v.line)).toEqual([5])
+    expect(checkTemplate('[<% v %>]<%* var v = 2 %>', known).problems.map((p) => p.severity)).toEqual(['warning'])
+  })
+  it('takes output written below the properties as no reason to skip them', () => {
+    const codes = (template: string) => checkTemplate(template, known).problems.map((p) => p.code)
+    expect(codes('<%* const a = 1 %>\n---\nx: 1\n---\n<%* tR += a %>')).toEqual(['frontmatter_not_first'])
+    expect(codes('<%* /* tR += "" */ %>\n---\nx: 1\n---')).toEqual(['frontmatter_not_first'])
+    expect(codes('<%* const a = 1 %>\n---\nx: 1\n---\n<%* tR = tR.trim() %>')).toEqual([])
+  })
+  it('reads the member of a Promise in brackets', () => {
+    expect(checkTemplate('<% tp.system.prompt("a")["then"]((x) => x) %>', known).problems).toEqual([])
+    expect(checkTemplate('<% tp.system.prompt("a")["trim"]() %>', known).problems[0].message).toContain('.trim')
+  })
+  it('accepts a name whose error is caught', () => {
+    expect(checkTemplate('<%* try { tR += nothere } catch (e) { tR += "x" } %>', known).problems).toEqual([])
+    expect(checkTemplate('<%* try { tR += 1 } finally { tR += nothere } %>', known).problems.map((p) => p.code)).toEqual(['unknown_name'])
   })
 })

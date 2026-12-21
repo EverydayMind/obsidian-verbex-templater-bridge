@@ -44,7 +44,7 @@ function parseArgs(args: unknown): { path: string; text?: string } {
 
 const linkTarget = (link: string) => link.replace(/^\[\[|\]\]$/g, '').split('|')[0].split('#')[0].split('^')[0].trim()
 
-export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: unknown, signal?: AbortSignal): Promise<ToolOutput> {
+export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: unknown, stopped: () => boolean = () => false): Promise<ToolOutput> {
   const input = parseArgs(args)
   const files = ports.files()
   const found = files.find((f) => f.path === input.path) ?? files.find((f) => !f.folder && f.path === `${input.path}.md`)
@@ -55,23 +55,33 @@ export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: un
   if (found && !found.folder && !isMarkdown) throw new ToolError('INVALID_ARGUMENT', `${quote(path)} is not a Markdown (.md) file or a folder.`)
 
   const now = ports.moment()
-  const check = (file: string, text: string): Report =>
-    checkTemplate(text, {
+  const check = (file: string, text: string): Report => {
+    const env = {
       notePath: file,
       now: ports.moment,
       moment: ports.moment,
       userFunctions: setup.userFunctions,
       isGlobal: ports.isGlobal,
-      resolveLink: (link) => linkTarget(link) === '' || ports.resolve(linkTarget(link), file),
+      resolveLink: (link: string) => linkTarget(link) === '' || ports.resolve(linkTarget(link), file),
       titleKnown: !isInside(file, setup.templatesFolder),
-    })
-  if (found?.folder) return checkFolder(ports, path, files, check, signal)
+    }
+    try {
+      return checkTemplate(text, env)
+    } catch (error) {
+      if (error instanceof RangeError) throw new ToolError('SOURCE_LIMIT', `The code in ${quote(file)} is nested too deeply to check.`)
+      throw error
+    }
+  }
+  if (found?.folder) return checkFolder(ports, path, files, check, stopped)
 
   const text = input.text ?? (await ports.read(path))
+  if (stopped()) throw cancelled()
   if (text.length > MAX_SOURCE_CHARS) throw new ToolError('SOURCE_LIMIT', `${quote(path)} is longer than 500,000 characters.`)
   const context = { path, text, draft: input.text !== undefined, saved: found !== undefined, setup, now: now.format('YYYY-MM-DD HH:mm') }
   return { text: reportText(check(path, text), context), evidence: found ? [path] : [] }
 }
+
+const cancelled = () => new ToolError('CANCELLED', 'The call was cancelled.')
 
 function notFound(path: string, files: FileEntry[]): ToolError {
   const name = (value: string) => (value.split('/').pop() ?? '').replace(/\.md$/i, '').toLowerCase()
@@ -80,7 +90,7 @@ function notFound(path: string, files: FileEntry[]): ToolError {
   return new ToolError('NOT_FOUND', `${quote(path)} does not exist in the vault.${next}`)
 }
 
-async function checkFolder(ports: ToolPorts, folder: string, files: FileEntry[], check: (file: string, text: string) => Report, signal?: AbortSignal): Promise<ToolOutput> {
+async function checkFolder(ports: ToolPorts, folder: string, files: FileEntry[], check: (file: string, text: string) => Report, stopped: () => boolean): Promise<ToolOutput> {
   const selected = files.filter((f) => !f.folder && /\.md$/i.test(f.path) && isInside(f.path, folder)).map((f) => f.path).sort()
   if (!selected.length) return { text: `${quote(folder)} contains no Markdown files.`, evidence: [] }
   const evidence: string[] = []
@@ -89,13 +99,20 @@ async function checkFolder(ports: ToolPorts, folder: string, files: FileEntry[],
   const skipped: string[] = []
   const blocks: string[] = []
   for (const file of selected.slice(0, MAX_FOLDER_FILES)) {
-    if (signal?.aborted) throw new ToolError('CANCELLED', 'The call was cancelled.')
     const text = await ports.read(file)
+    if (stopped()) throw cancelled()
     evidence.push(file)
     if (text.length > MAX_SOURCE_CHARS) skipped.push(file)
     else if (!text.includes('<%')) plain.push(file)
     else {
-      const problems = check(file, text).problems.filter((p) => p.severity !== 'info')
+      let problems: Report['problems']
+      try {
+        problems = check(file, text).problems.filter((p) => p.severity !== 'info')
+      } catch (error) {
+        if (!(error instanceof ToolError)) throw error
+        skipped.push(file)
+        continue
+      }
       if (problems.length) blocks.push([`${file}: ${totals(problems)}`, ...problems.map(problemLine)].join('\n'))
       else clean.push(file)
     }
@@ -104,7 +121,7 @@ async function checkFolder(ports: ToolPorts, folder: string, files: FileEntry[],
   const tail = [
     ...names('No problems found by reading the code', clean),
     ...names('No Templater code', plain),
-    ...names('Not checked, longer than 500,000 characters', skipped),
+    ...names('Not checked, too long or nested too deeply', skipped),
     ...(selected.length > MAX_FOLDER_FILES ? [`${selected.length - MAX_FOLDER_FILES} more files not checked. Give a subfolder.`] : []),
     'No template was run. For what one template does and its values, call check_template with that file.',
   ].join('\n')

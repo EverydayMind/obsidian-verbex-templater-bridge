@@ -2,11 +2,14 @@ import type { Setup } from './environment'
 import { isInside, quote, type FileEntry } from './paths'
 
 export const MAX_OVERVIEW_CHARS = 6000
+const MAX_SETTINGS_CHARS = 4000
+const MAX_LISTED = 40
 const UNKNOWN = 'unknown (this Templater version stores it differently)'
 const MODES = { none: 'None', folder: 'Folder templates', regex: 'File regex templates' } as const
 
 const onOff = (value: boolean | undefined) => (value === undefined ? UNKNOWN : value ? 'on' : 'off')
-const list = (values: string[] | undefined) => (values === undefined ? UNKNOWN : values.length ? values.map(quote).join(', ') : 'none')
+const some = (values: string[]) => values.slice(0, MAX_LISTED).join(', ') + (values.length > MAX_LISTED ? ` and ${values.length - MAX_LISTED} more` : '')
+const list = (values: string[]) => some(values.map((value) => quote(value)))
 
 /** Settings and file names only: this text never contains note content or the text of a system command. */
 export function overviewText(setup: Setup, files: FileEntry[]): string {
@@ -22,9 +25,9 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
       ? `User script folder: ${UNKNOWN}.`
       : setup.scriptsFolder === ''
         ? 'User script folder: not set, so there are no script functions under tp.user.'
-        : `User script folder: ${quote(setup.scriptsFolder)}. Functions: ${setup.scripts?.length ? setup.scripts.map((name) => `tp.user.${name}`).join(', ') : 'none'}.`,
+        : `User script folder: ${quote(setup.scriptsFolder)}. Functions: ${setup.scripts?.length ? some(setup.scripts.map((name) => `tp.user.${name}`)) : 'none'}.`,
   )
-  if (setup.names?.length) lines.push(`System command functions: ${setup.names.map((name) => `tp.user.${name}`).join(', ')}; enabled: ${onOff(setup.system)}.`)
+  if (setup.names?.length) lines.push(`System command functions: ${some(setup.names.map((name) => `tp.user.${name}`))}; enabled: ${onOff(setup.system)}.`)
 
   const ruleLines: string[] = []
   const rule = (label: string, rules: Record<string, unknown>[] | undefined, key: string) => {
@@ -43,11 +46,13 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
     )
     if (setup.ignored?.length) lines.push(`"Excluded folders": ${list(setup.ignored.map((r) => String(r.folder)))}.`)
   }
-  if (ruleLines.length) lines.push(setup.trigger ? 'Rules (used for new notes with an empty body):' : 'Rules (not used while the setting above is off):', ...ruleLines.slice(0, 40))
-  if (ruleLines.length > 40) lines.push(`- ${ruleLines.length - 40} more rules not shown`)
+  if (ruleLines.length) lines.push(setup.trigger ? 'Rules (used for new notes with an empty body):' : 'Rules (not used while the setting above is off):', ...ruleLines.slice(0, MAX_LISTED))
+  if (ruleLines.length > MAX_LISTED) lines.push(`- ${ruleLines.length - MAX_LISTED} more rules not shown`)
   lines.push(`"Automatic jump to cursor": ${onOff(setup.jump)}.`)
-  if (setup.startup?.length) lines.push(`Startup templates: ${setup.startup.map((path) => quote(path) + missing(path)).join(', ')}; enabled: ${onOff(setup.startupEnabled)}.`)
-  if (!folder) return lines.join('\n').slice(0, MAX_OVERVIEW_CHARS)
+  if (setup.startup?.length) lines.push(`Startup templates: ${some(setup.startup.map((path) => quote(path) + missing(path)))}; enabled: ${onOff(setup.startupEnabled)}.`)
+  const settings = lines.join('\n')
+  if (settings.length > MAX_SETTINGS_CHARS) lines.splice(0, lines.length, settings.slice(0, MAX_SETTINGS_CHARS), '(more settings not shown)')
+  if (!folder) return lines.join('\n')
 
   lines.push(`Templates (${templates.length}):`)
   let used = lines.join('\n').length + 80

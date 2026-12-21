@@ -27,9 +27,14 @@ export function ownProperties(text: string): Set<string> {
 
 /** Reports output that would stand before the properties block: a blank line, or text inserted by a tag. */
 export function checkFrontmatter(text: string, tags: Tag[], problem: ProblemFn): void {
-  if (tags.some((t) => t.kind === 'execution' && /\btR\s*(?:[+\-*/]?=|\+\+|--)/.test(t.code))) return
   const block = propertiesBlock(text)
   if (!block) return
+  // Code that writes the output itself above the block, or rebuilds it anywhere, can put the properties first.
+  const writes = tags.some((t) => {
+    const code = t.kind === 'execution' ? t.code.replace(/\/\*[\s\S]*?\*\//g, '') : ''
+    return /\btR\s*=(?!=)/.test(code) || (t.start < block.index && /\btR\s*\+=/.test(code))
+  })
+  if (writes) return
   let blank = ''
   let inserts = false
   let pos = 0

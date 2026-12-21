@@ -50,7 +50,7 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
         const setup = readEnvironment(ports.tools.app, files.map((f) => f.path))
         if (!setup.readable) return disabled()
         if (name === 'templater_overview' && args != null && (typeof args !== 'object' || Array.isArray(args) || Object.keys(args).length)) return errorResult('INVALID_ARGUMENT', 'templater_overview takes no input. Call it with {}.')
-        const result = name === 'templater_overview' ? { text: overviewText(setup, files), evidence: [] } : await checkTemplateTool(ports.tools, setup, args, ctx?.signal)
+        const result = name === 'templater_overview' ? { text: overviewText(setup, files), evidence: [] } : await checkTemplateTool(ports.tools, setup, args, () => disposed || ctx?.signal?.aborted === true)
         if (ctx?.signal?.aborted) return errorResult('CANCELLED', 'The call was cancelled.')
         if (disposed) return errorResult('DISPOSED', 'Verbex Templater Bridge is shutting down.')
         return { content: [{ type: 'text', text: result.text }], _meta: { 'dev.agentinterop/evidencePaths': result.evidence } }
