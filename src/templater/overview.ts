@@ -29,13 +29,16 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
   )
   if (setup.names?.length) lines.push(`System command functions: ${some(setup.names.map((name) => `tp.user.${name}`))}; enabled: ${onOff(setup.system)}.`)
 
-  const ruleLines: string[] = []
-  const rule = (label: string, rules: Record<string, unknown>[] | undefined, key: string) => {
-    if (rules === undefined) ruleLines.push(`- ${label}: ${UNKNOWN}`)
-    else for (const r of rules) ruleLines.push(`- ${label}: ${quote(r[key])} -> ${quote(r.template)}${missing(String(r.template))}`)
+  const ruleLines = (rules: Record<string, unknown>[] | undefined, key: string) =>
+    rules?.map((r) => `- ${quote(r[key])} -> ${quote(r.template)}${missing(String(r.template))}`)
+  const rules = (mode: 'folder' | 'regex', found: string[] | undefined) => {
+    const label = `"${MODES[mode]}"`
+    if (found === undefined) lines.push(`${label}: ${UNKNOWN}.`)
+    if (!found?.length) return
+    const used = setup.trigger && setup.mode === mode
+    lines.push(`${label} rules (${used ? 'used for new notes with an empty body' : 'saved, but not used with the settings above'}):`, ...found.slice(0, MAX_LISTED))
+    if (found.length > MAX_LISTED) lines.push(`- ${found.length - MAX_LISTED} more rules not shown`)
   }
-  rule('Folder template', setup.folderRules, 'folder')
-  rule('File regex template', setup.fileRules, 'regex')
   lines.push(`Runs by itself on new notes ("Trigger Templater on new file creation"): ${onOff(setup.trigger)}.`)
   if (setup.trigger) {
     lines.push(`"Template matching mode": ${setup.mode === undefined ? UNKNOWN : MODES[setup.mode]}.`)
@@ -46,9 +49,9 @@ export function overviewText(setup: Setup, files: FileEntry[]): string {
     )
     if (setup.ignored?.length) lines.push(`"Excluded folders": ${list(setup.ignored.map((r) => String(r.folder)))}.`)
   }
-  if (ruleLines.length) lines.push(setup.trigger ? 'Rules (used for new notes with an empty body):' : 'Rules (not used while the setting above is off):', ...ruleLines.slice(0, MAX_LISTED))
-  if (ruleLines.length > MAX_LISTED) lines.push(`- ${ruleLines.length - MAX_LISTED} more rules not shown`)
-  lines.push(`"Automatic jump to cursor": ${onOff(setup.jump)}.`)
+  rules('folder', ruleLines(setup.folderRules, 'folder'))
+  rules('regex', ruleLines(setup.fileRules, 'regex'))
+  lines.push(`"Automatic jump to cursor": ${onOff(setup.jump)}. "Jump to note content after creating note": ${onOff(setup.jumpAfterName)}.`)
   if (setup.startup?.length) lines.push(`Startup templates: ${some(setup.startup.map((path) => quote(path) + missing(path)))}; enabled: ${onOff(setup.startupEnabled)}.`)
   const settings = lines.join('\n')
   if (settings.length > MAX_SETTINGS_CHARS) lines.splice(0, lines.length, settings.slice(0, MAX_SETTINGS_CHARS), '(more settings not shown)')

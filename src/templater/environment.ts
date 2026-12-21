@@ -1,3 +1,5 @@
+import { isInside } from './paths'
+
 type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj | undefined => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Obj : undefined
 const str = (v: unknown): string | undefined => typeof v === 'string' ? v : undefined
@@ -27,7 +29,7 @@ export function readEnvironment(app: unknown, files: string[]) {
     return bool(settings?.[key]) ?? (localKnown ? false : undefined)
   }
   const system = localBool('enable_system_commands')
-  const scripts = folder === undefined ? undefined : folder === '' ? [] : files.filter(p => p.startsWith(`${folder.replace(/\/$/, '')}/`) && /\.js$/i.test(p)).map(p => (p.split('/').pop() ?? '').replace(/\.js$/i, ''))
+  const scripts = folder === undefined ? undefined : folder === '' ? [] : files.filter(p => isInside(p, folder) && /\.js$/i.test(p)).map(p => (p.split('/').pop() ?? '').replace(/\.js$/i, ''))
   const userFunctions = scripts && (system === false || system === true && names) ? [...new Set([...scripts, ...(system ? names ?? [] : [])])].sort() : undefined
   const mode = settings?.trigger_on_file_creation_mode
   const knownMode: 'none' | 'folder' | 'regex' | undefined = mode === 'none' || mode === 'folder' || mode === 'regex' ? mode : undefined
@@ -35,7 +37,7 @@ export function readEnvironment(app: unknown, files: string[]) {
     readable: !!settings, version: str(obj(plugin?.manifest)?.version), templatesFolder: str(settings?.templates_folder), scriptsFolder: folder,
     mode: knownMode,
     onlyMatching: bool(settings?.only_trigger_for_matching_files), folderRules: rules(settings?.folder_templates, ['folder', 'template']), fileRules: rules(settings?.file_templates, ['regex', 'template']),
-    ignored: rules(settings?.ignore_folders_on_creation, ['folder']), jump: bool(settings?.auto_jump_to_cursor), startup: strings(settings?.startup_templates), names,
+    ignored: rules(settings?.ignore_folders_on_creation, ['folder']), jump: bool(settings?.auto_jump_to_cursor), jumpAfterName: bool(settings?.jump_to_cursor_after_file_name), startup: strings(settings?.startup_templates), names,
     trigger: localBool('trigger_on_file_creation'), startupEnabled: localBool('enable_startup_templates'), system, scripts, userFunctions,
   }
 }

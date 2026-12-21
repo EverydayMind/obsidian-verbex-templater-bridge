@@ -20,6 +20,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | 템플릿으로 노트를 만들어 줘 | 템플릿을 읽고, 템플릿이 묻는 값은 요청에서 찾고, 날짜는 계산해서, 코드가 남지 않은 일반 노트로 저장한다. 폴더와 파일 이름도 템플릿이 정한 대로 한다. 어떤 값을 넣었는지 말한다. |
 | 템플릿을 점검해 줘, 써도 괜찮아? | 검사 도구의 결과로 답한다. 고치라고 하지 않았으면 파일을 바꾸지 않는다. |
 | 코드 예시를 모은 노트를 만들어 줘 | 먼저 `templater_overview`로 새 노트 자동 실행이 켜져 있는지 본다. 켜져 있으면 만드는 순간 예시 코드가 실행되므로, 제목과 설명만 있는 노트를 먼저 만들고 그다음에 코드를 넣는다. |
+| 사용자 함수(`tp.user`)를 만들어 줘 | `templater_overview`로 스크립트 폴더를 확인한다. `.js` 파일은 여기서 저장할 수 없으므로 함수 코드를 채팅에 보이고 `그 폴더/이름.js`로 저장해 달라고 한다. 그 함수를 쓰는 템플릿은 파일로 저장한다. |
 | 코드 한 줄, 쓰는 방법, 설명 | 채팅으로 답한다. 파일을 만들지 않는다. |
 
 - 템플릿 폴더와 Templater 설정, 이미 있는 템플릿은 `templater_overview`로 본다. 폴더 이름을 짐작하지 않는다.
@@ -56,7 +57,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | `await tp.file.rename("새 이름")` | 이름만 바꾼다. `.md`를 붙이지 않는다. 이름에 `\ / : * ? " < > \|`를 쓸 수 없으므로 시각은 `HHmm`으로 쓴다 |
 | `await tp.file.move("폴더/새 이름")` | 옮기면서 이름도 바꾼다. `.md`를 붙이지 않는다. `rename`을 따로 부를 필요가 없다 |
 | `await tp.file.include("[[노트]]")` | 다른 노트나 템플릿의 내용을 넣는다. `[[ ]]`로 쓴다 |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"를 켠다 |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
 | `await tp.system.prompt("질문", "기본값")` | 글자를 묻는다 |
 | `await tp.system.suggester(["보일 말"], ["넣을 값"])` | 목록에서 고르게 한다 |
 | `await tp.system.clipboard()` | 클립보드 내용 |
@@ -123,7 +124,7 @@ const recent = app.vault.getMarkdownFiles()
 - 노트에 남은 `<% %>`를 계산하기: "Templater: Replace templates in the active file".
 - 템플릿 폴더: 설정 → Templater → "Template folder location". 사용자 스크립트 폴더는 "User scripts folder".
 - 폴더마다 자동으로 넣기: "Trigger Templater on new file creation"을 켜고, "Template matching mode"를 "Folder templates"로 두고, "Folder templates"에 폴더와 템플릿을 넣는다. 본문이 비어 있는 새 노트에만 들어간다.
-- 이 자동 실행이 켜져 있으면 새로 만든 노트에 든 `<% %>` 코드도 바로 실행된다. 템플릿 폴더와 "Excluded folders"의 폴더는 빠진다.
+- 이 자동 실행이 켜져 있으면 새로 만든 노트에 든 `<% %>` 코드도 바로 실행된다. 템플릿 폴더와 "Excluded folders"의 폴더는 빠지고, 규칙에 맞는 노트만 처리하도록 설정했으면 나머지 노트도 빠진다.
 
 ## 남이 만든 템플릿
 

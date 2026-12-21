@@ -26,6 +26,7 @@ export function nameParts(node: Node | undefined, env: ValueEnvironment, vars: V
     if (path.endsWith('.format') ||
         /^tp\.(date\.(now|tomorrow|yesterday|weekday)|file\.(creation_date|last_modified_date))$/.test(path)) {
       const arg = (node.arguments as Node[])[0]
+      if (!arg && /^tp\.file\.(creation_date|last_modified_date)$/.test(path)) return ['YYYY-MM-DD HH:mm']
       if (arg?.type === 'Literal' && typeof arg.value === 'string') return [arg.value]
     }
   }

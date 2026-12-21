@@ -44,7 +44,8 @@ export function checkFrontmatter(text: string, tags: Tag[], problem: ProblemFn):
     if (tag.openTrim === '-') segment = segment.replace(/\r?\n$/, '')
     if (tag.openTrim === '_') segment = segment.replace(/\s+$/, '')
     blank += segment
-    if (tag.kind === 'interpolation') inserts = true
+    // Renaming and moving give back an empty text.
+    if (tag.kind === 'interpolation' && !/^\s*(?:await\s+)?tp\.file\.(?:move|rename)\s*\(/.test(tag.code)) inserts = true
     pos = tag.end
     if (tag.closeTrim === '-') pos += /^\r?\n/.exec(text.slice(pos, pos + 2))?.[0].length ?? 0
     if (tag.closeTrim === '_') while (pos < block.index && /\s/.test(text[pos])) pos++

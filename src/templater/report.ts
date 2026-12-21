@@ -62,7 +62,8 @@ export function reportText(report: Report, context: ReportContext): string {
     : []
   const values = report.values.length ? [`Values if it runs now (${context.now}):`, ...report.values.map((v) => `- line ${v.line}: ${quote(v.code)} = ${quote(v.value)}`)] : []
   if (inTemplates && /\btp\.file\.(?:title|folder|path)\b/.test(context.text)) values.push("Values that use the file name are not shown: they depend on the new note's name.")
-  const end = problems.length ? ['Fix these lines in the file with replace_in_file, then check again.'] : []
+  const fix = context.draft ? 'Fix these lines in the draft and check it again before saving.' : 'To fix the file, change these lines with replace_in_file, then check again.'
+  const end = problems.length ? [fix] : []
   const build = (...parts: string[][]) => [...sections, ...parts, end].flat().join('\n')
   const full = build(actions, values)
   if (full.length <= MAX_REPORT_CHARS) return full

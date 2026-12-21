@@ -60,13 +60,16 @@ export function inspectCall(node: Node, parent: Node | undefined, context: CallC
   const hiddenName = callee?.type === 'MemberExpression' && callee.computed && !memberPath(callee) && ['app', 'window'].includes(memberPath(callee.object as Node)?.[0] ?? '')
   if (['eval', 'Function', 'require'].includes(path) || node.type === 'ImportExpression' || (path === 'setTimeout' && typeof value(0) === 'string') || hiddenName) action('unreadable_code')
 
-  if (/^(date|file|system|frontmatter)\./.test(path) && !declared.has(root)) problem('unknown_global', 'error', line, `${root} is not defined. Write tp.${path}.`)
+  if (['tp.system.suggester', 'tp.system.multi_suggester'].includes(path) && args.length === 1 && args[0].type !== 'SpreadElement') {
+    problem('suggester_values', 'error', line, `${path} needs two lists: the texts to show and the values to give back. With one list the window has nothing to choose. Write the list twice if they are the same.`)
+  }
   if (path === 'tp.date.weekday' && args.length < 2 && args[0]?.type !== 'SpreadElement') {
     problem('weekday_number', 'error', line, 'tp.date.weekday needs the day as its 2nd value, so the whole template stops with an error. Write tp.date.weekday("YYYY-MM-DD", 0) for the first day of this week.')
   }
   const reference = value(2)
-  if (['tp.date.now', 'tp.date.weekday'].includes(path) && typeof reference === 'string') {
-    const format = value(3)
+  const format = value(3)
+  const formatKnown = args.length < 4 || typeof format === 'string'
+  if (['tp.date.now', 'tp.date.weekday'].includes(path) && typeof reference === 'string' && formatKnown) {
     if (!env.moment(reference, typeof format === 'string' ? format : undefined).isValid()) {
       problem('bad_reference_date', 'error', line, `"${reference}" is not a date in the format "${typeof format === 'string' ? format : 'YYYY-MM-DD'}", so Templater stops with an error. Give a date text and its format as the 3rd and 4th values.`)
     }

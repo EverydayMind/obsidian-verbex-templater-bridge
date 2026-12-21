@@ -720,6 +720,221 @@
    "id": "asyncIife",
    "template": "<%* await (async () => { tR += \"k\" })() %>",
    "stops": false
+  },
+  {
+   "id": "moveBeforeProps",
+   "template": "<% await tp.file.move(\"20 회의/\" + tp.date.now(\"YYYY-MM-DD\") + \" 점검\") -%>\n---\ndate: 1\n---\n# a",
+   "stops": false
+  },
+  {
+   "id": "renameBeforeProps",
+   "template": "<% tp.file.rename(\"새 이름\") -%>\n---\ndate: 1\n---\n# a",
+   "stops": false
+  },
+  {
+   "id": "dynamicFormat",
+   "template": "<%*\nconst fmt = tp.frontmatter.date_format || \"DD.MM.YYYY\";\n-%>\n<% tp.date.now(\"YYYY-MM-DD\", 1, \"25.12.2026\", fmt) %>",
+   "stops": false
+  },
+  {
+   "id": "arrayFormat",
+   "template": "<% tp.date.now(\"YYYY-MM-DD\", 1, \"25.12.2026\", [\"DD.MM.YYYY\", \"YYYY-MM-DD\"]) %>",
+   "stops": false
+  },
+  {
+   "id": "plusplus",
+   "template": "<%* let count = 0; -%>\n<%* ++count; -%>\n<% count %>",
+   "stops": false
+  },
+  {
+   "id": "bareTitle",
+   "template": "# <% file.title %>",
+   "stops": true
+  },
+  {
+   "id": "bareFront",
+   "template": "<% frontmatter.status %>",
+   "stops": true
+  },
+  {
+   "id": "bareWrong",
+   "template": "<% date.format(\"YYYY-MM-DD\") %>",
+   "stops": true
+  },
+  {
+   "id": "nameLower",
+   "template": "<% tp.file.name.toLowerCase() %>",
+   "stops": true
+  },
+  {
+   "id": "nameOptional",
+   "template": "<% tp.file.name?.toLowerCase() ?? \"x\" %>",
+   "stops": false
+  },
+  {
+   "id": "titleLower",
+   "template": "<% tp.file.title.toLowerCase() %>",
+   "stops": false
+  },
+  {
+   "id": "titleSplit",
+   "template": "<% tp.file.title.split(\" \").at(-1) %>",
+   "stops": false
+  },
+  {
+   "id": "noModule",
+   "template": "<% tp.note.title %>",
+   "stops": true
+  },
+  {
+   "id": "noModuleTyped",
+   "template": "<% typeof tp.note %>",
+   "stops": false
+  },
+  {
+   "id": "frontDeep",
+   "template": "<% tp.frontmatter.none?.deep ?? \"x\" %>",
+   "stops": false
+  },
+  {
+   "id": "tagsLen",
+   "template": "<% tp.file.tags.length >= 0 %>",
+   "stops": false
+  },
+  {
+   "id": "configPath",
+   "template": "<% tp.config.target_file.path.length > 0 %>",
+   "stops": false
+  },
+  {
+   "id": "obsidianDeep",
+   "template": "<% typeof tp.obsidian.moment.duration %>",
+   "stops": false
+  },
+  {
+   "id": "appDeep",
+   "template": "<% typeof tp.app.vault.getName %>",
+   "stops": false
+  },
+  {
+   "id": "promiseVarTrim",
+   "template": "<%*\nconst name = tp.system.prompt(\"회의명\");\nconst clean = name.trim();\ntR += clean;\n%>",
+   "stops": true
+  },
+  {
+   "id": "promiseVarThen",
+   "template": "<%* const p = tp.system.prompt(\"a\"); await p.then((x) => { tR += x }) %>",
+   "stops": false
+  },
+  {
+   "id": "promiseVarAwaited",
+   "template": "<%* const p = tp.system.prompt(\"a\"); const v = await p; tR += v.trim() %>",
+   "stops": false
+  },
+  {
+   "id": "tRplusInclude",
+   "template": "<%* tR += tp.system.prompt(\"a\") %>",
+   "stops": false
+  },
+  {
+   "id": "tRplusAwait",
+   "template": "<%* tR += await tp.system.prompt(\"a\") %>",
+   "stops": false
+  },
+  {
+   "id": "existsIf",
+   "template": "<%* if (tp.file.exists(\"정말없음.md\")) { tR += \"있음\" } else { tR += \"없음\" } %>",
+   "stops": false
+  },
+  {
+   "id": "existsIfAwait",
+   "template": "<%* if (await tp.file.exists(\"정말없음.md\")) { tR += \"있음\" } else { tR += \"없음\" } %>",
+   "stops": false
+  },
+  {
+   "id": "existsNot",
+   "template": "<%* if (!tp.file.exists(\"정말없음.md\")) { tR += \"만듦\" } %>",
+   "stops": false
+  },
+  {
+   "id": "existsNotAwait",
+   "template": "<%* if (!(await tp.file.exists(\"정말없음.md\"))) { tR += \"만듦\" } %>",
+   "stops": false
+  },
+  {
+   "id": "createdName",
+   "template": "<%* await tp.file.rename(tp.file.creation_date() + \" 회의\") %>",
+   "stops": true
+  },
+  {
+   "id": "createdNameFmt",
+   "template": "<%* await tp.file.rename(tp.file.creation_date(\"YYYY-MM-DD\") + \" 회의\") %>",
+   "stops": false
+  },
+  {
+   "id": "hooks",
+   "template": "<%* tp.hooks.on_all_templates_executed(async () => {}) %>x",
+   "stops": false
+  },
+  {
+   "id": "dvPlugin",
+   "template": "<% typeof app.plugins.plugins.dataview?.api %>",
+   "stops": false
+  },
+  {
+   "id": "jsonProp",
+   "template": "---\nmeta: <% JSON.stringify({ a: [1, 2] }) %>\n---",
+   "stops": false
+  },
+  {
+   "id": "localeCall",
+   "template": "<% moment().locale(\"en\").format(\"dddd\").length > 0 %>",
+   "stops": false
+  },
+  {
+   "id": "tableLoop",
+   "template": "| a | b |\n|---|---|\n<%* for (const n of [\"x\", \"y\"]) { -%>\n| <% n %> | 1 |\n<%* } -%>",
+   "stops": false
+  },
+  {
+   "id": "nestedLoops",
+   "template": "<%* for (const a of [1, 2]) { for (const b of [3]) { -%>\n<% a * b %>\n<%* } } -%>",
+   "stops": false
+  },
+  {
+   "id": "arrowBlock",
+   "template": "<%* const f = (d) => { const s = moment(d, \"YYYY-MM-DD\"); return s.isValid() ? s.format(\"YYYY\") : \"\" }; -%>\n<% f(\"2026-01-01\") %>",
+   "stops": false
+  },
+  {
+   "id": "isoWeekCalc",
+   "template": "<% moment(tp.file.title, \"YYYY-MM-DD\").isoWeek() %>",
+   "stops": false
+  },
+  {
+   "id": "suggesterFn",
+   "template": "<%* const v = await tp.system.suggester((x) => x.toUpperCase(), [\"a\", \"b\"]); tR += v %>",
+   "stops": false
+  },
+  {
+   "id": "compoundVar",
+   "template": "<%* let s = \"\"; s += tp.date.now(\"YYYY\"); tR += s %>",
+   "stops": false
+  },
+  {
+   "id": "commentInBlock",
+   "template": "<%*\n// 회의명을 묻는다\nconst n = 1; // 끝\n-%>\n<% n %>",
+   "stops": false
+  },
+  {
+   "id": "regexTest",
+   "template": "<%* if (/^\\d{4}-\\d{2}-\\d{2}$/.test(tp.file.title)) { tR += \"d\" } %>",
+   "stops": false
+  },
+  {
+   "id": "dateParts",
+   "template": "<%* const [y, m, d] = tp.file.title.split(\"-\"); tR += `${y}.${m}.${d}` %>",
+   "stops": false
   }
  ]
 }

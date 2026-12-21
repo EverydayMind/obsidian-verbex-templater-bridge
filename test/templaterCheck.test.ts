@@ -106,8 +106,10 @@ describe('review regressions', () => {
     expect(codes('<% tp.system.prompt("a").then(x => x) %>')).not.toContain('missing_await')
   })
   it('grades dynamic expressions and reference dates', () => {
-    expect(checkTemplate('<%+ tp.date.now("YYYY-MM-DD") %>', env).problems[0].severity).toBe('warning')
-    expect(checkTemplate('<%+ 2026 %>', env).problems[0].severity).toBe('info')
+    const template = { ...env, titleKnown: false }
+    expect(checkTemplate('<%+ tp.date.now("YYYY-MM-DD") %>', template).problems[0].severity).toBe('warning')
+    expect(checkTemplate('<%+ 2026 %>', template).problems[0].severity).toBe('info')
+    expect(checkTemplate('<%+ tp.date.now("YYYY-MM-DD") %>', env).problems[0].message).toContain('reading view')
     expect(codes('<% tp.date.now("YYYY", 0, "bad", "YYYY-MM-DD") %>')).toContain('bad_reference_date')
     expect(codes('<% tp.date.now("YYYY", 0, "2026-12-22", "YYYY-MM-DD") %>')).not.toContain('bad_reference_date')
   })
@@ -190,6 +192,29 @@ describe('code that Templater 2.27 ran', () => {
     expect(codes('<%* const a = 1 %>\n---\nx: 1\n---\n<%* tR += a %>')).toEqual(['frontmatter_not_first'])
     expect(codes('<%* /* tR += "" */ %>\n---\nx: 1\n---')).toEqual(['frontmatter_not_first'])
     expect(codes('<%* const a = 1 %>\n---\nx: 1\n---\n<%* tR = tR.trim() %>')).toEqual([])
+  })
+  it('names the way out when tp. is missing', () => {
+    const message = (template: string) => checkTemplate(template, known).problems[0]?.message
+    expect(message('<% file.title %>')).toContain('Write tp.file.title.')
+    expect(message('<% date.now("YYYY") %>')).toContain('Write tp.date.now.')
+    expect(message('<% date.format("YYYY") %>')).toContain('Write one of tp.date.now')
+    expect(message('<% date.format("YYYY") %>')).not.toContain('tp.date.format')
+    expect(message('<% frontmatter.status %>')).toContain('Write tp.frontmatter.status.')
+    expect(message('<%* const file = 1; tR += file.x %>')).toBeUndefined()
+  })
+  it('warns when a Promise is tested, joined or read', () => {
+    const codes = (template: string) => checkTemplate(template, known).problems.map((p) => `${p.severity} ${p.code}`)
+    expect(codes('<%* if (!tp.file.exists("a.md")) { tR += "x" } %>')).toEqual(['warning missing_await'])
+    expect(codes('<%* const p = tp.file.exists("a.md"); if (p && 1) { tR += "x" } %>')).toEqual(['warning missing_await'])
+    expect(codes('<%* tR += tp.file.include("[[a]]") %>')).toEqual(['warning missing_await'])
+    expect(codes('<%* const p = tp.system.prompt("a"); tR += p.trim() %>')[0]).toBe('error missing_await')
+    expect(codes('<%* const p = tp.system.prompt("a"); await p.then((x) => { tR += x }) %>')).toEqual([])
+  })
+  it('asks for both lists of a suggester', () => {
+    const codes = (template: string) => checkTemplate(template, known).problems.map((p) => p.code)
+    expect(codes('<% await tp.system.suggester(["a", "b"]) %>')).toEqual(['suggester_values'])
+    expect(codes('<% await tp.system.suggester(["a", "b"], ["a", "b"]) %>')).toEqual([])
+    expect(codes('<%* const lists = [["a"], ["a"]]; tR += await tp.system.suggester(...lists) %>')).toEqual([])
   })
   it('reads the member of a Promise in brackets', () => {
     expect(checkTemplate('<% tp.system.prompt("a")["then"]((x) => x) %>', known).problems).toEqual([])

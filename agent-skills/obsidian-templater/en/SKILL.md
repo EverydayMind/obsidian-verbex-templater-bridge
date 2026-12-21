@@ -20,6 +20,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 | Make a note from a template | Read the template, take the answers it asks for from the request, compute the dates, and save an ordinary note without any code left in it. Use the folder and file name the template sets. Say which values you used. |
 | Check a template, is it safe to use? | Answer from the result of the check tool. Do not change the file unless asked to fix it. |
 | Make a note that collects code examples | First look in `templater_overview` whether Templater runs by itself on new notes. If it does, the examples would be executed the moment the note is created, so create the note with only the title and the explanations first, then add the code. |
+| Make a user function (`tp.user`) | Look up the script folder with `templater_overview`. A `.js` file cannot be saved from here, so show the function in chat and ask the user to save it as `that folder/name.js`. Save the template that uses it as a file. |
 | One line of code, how to use something, an explanation | Answer in chat. Do not create a file. |
 
 - Look up the template folder, the Templater settings and the existing templates with `templater_overview`. Do not guess folder names.
@@ -56,7 +57,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 | `await tp.file.rename("New name")` | Changes only the name. Do not add `.md`. A name cannot contain `\ / : * ? " < > \|`, so write a time as `HHmm` |
 | `await tp.file.move("Folder/New name")` | Moves and renames at once. Do not add `.md`. No separate `rename` is needed |
 | `await tp.file.include("[[Note]]")` | Inserts the content of another note or template. Write it with `[[ ]]` |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on the setting "Automatic jump to cursor" |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on both settings "Automatic jump to cursor" and "Jump to note content after creating note". With the second one off, the cursor starts in the file name |
 | `await tp.system.prompt("Question", "Default")` | Asks for text |
 | `await tp.system.suggester(["Shown"], ["Inserted"])` | Lets the user pick from a list |
 | `await tp.system.clipboard()` | Clipboard content |
@@ -123,7 +124,7 @@ Command and setting names are in English in every Obsidian language. Give them e
 - Evaluate `<% %>` left in a note: "Templater: Replace templates in the active file".
 - Template folder: Settings → Templater → "Template folder location". User script folder: "User scripts folder".
 - Insert automatically per folder: turn on "Trigger Templater on new file creation", set "Template matching mode" to "Folder templates", and add the folder and the template under "Folder templates". It applies only to new notes with an empty body.
-- While this automatic run is on, `<% %>` code in a newly created note is executed at once. The template folder and the folders in "Excluded folders" are left out.
+- While this automatic run is on, `<% %>` code in a newly created note is executed at once. The template folder and the folders in "Excluded folders" are left out, and so are the notes that match no rule when Templater is set to process only matching notes.
 
 ## Templates made by someone else
 

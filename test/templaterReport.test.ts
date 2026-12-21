@@ -41,6 +41,7 @@ describe('paths', () => {
     expect(isInside('템플릿2/a.md', '템플릿')).toBe(false)
     expect(isInside('템플릿/a.md', '템플릿/')).toBe(true)
     expect(isInside('a.md', '')).toBe(false)
+    expect(isInside('a.md', '/')).toBe(true)
     expect(quote('가'.repeat(200))).toHaveLength(123)
   })
 })
@@ -138,7 +139,7 @@ describe('templater_overview', () => {
     expect(reads).toEqual([])
   })
   it('says that rules are unused while the automatic run is off, and asks when no folder is set', () => {
-    expect(overviewText(setup(null), entries)).toContain('not used while the setting above is off')
+    expect(overviewText(setup(null), entries)).toContain('saved, but not used with the settings above')
     expect(overviewText(setup(null, { templates_folder: '' }), entries)).toContain('Ask the user')
     expect(overviewText(setup(null, { templates_folder: 3 }), entries)).toContain('Template folder: unknown')
   })
@@ -149,6 +150,17 @@ describe('templater_overview', () => {
     expect(overviewText(broken, entries)).toContain('creation"): unknown')
     expect(setup(null).trigger).toBe(false)
     expect(setup(null, { trigger_on_file_creation: true }).trigger).toBe(true)
+  })
+  it('tells which rules are used in each matching mode', () => {
+    const rules = { file_templates: [{ regex: '^주간', template: '템플릿/간단.md' }] }
+    const text = (mode: string) => overviewText(setup({ trigger_on_file_creation: true }, { ...rules, trigger_on_file_creation_mode: mode }), entries)
+    expect(text('folder')).toContain('"Folder templates" rules (used')
+    expect(text('folder')).toContain('"File regex templates" rules (saved, but not used')
+    expect(text('regex')).toContain('"File regex templates" rules (used')
+    expect(text('none')).not.toContain('rules (used')
+  })
+  it('finds user scripts anywhere when the script folder is the whole vault', () => {
+    expect(setup({}, { user_scripts_folder: '/' }).userFunctions).toEqual(['dday'])
   })
   it('keeps the template names when the settings are very long', () => {
     const pairs = Array.from({ length: 100 }, (_, i) => [`function_${i}${'x'.repeat(70)}`, ''])
