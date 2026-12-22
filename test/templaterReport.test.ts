@@ -400,6 +400,8 @@ kind: <% kind %>
   expect(filled).toContain('2026년 12월 23일 (수)')
   expect(filled).toContain('2026-12-30')
   expect(filled).toContain('moves the note to "20 회의/2026-12-23 네온 수급 점검 회의"')
+  expect(filled).toContain('These are only the values, not the note: its title, sections and wording are the template\'s own text, so read the template before you write the note.')
+  expect(plain).not.toContain('These are only the values')
 })
 
 it('validates answers and keeps answer-dependent name errors out of template problems', async () => {

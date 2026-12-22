@@ -120,7 +120,7 @@ export function reportText(report: Report, context: ReportContext, answered?: { 
       } else if (!report.problems.some((original) => original.code === p.code && original.line === p.line && original.message === p.message)) answerLines.push(`With these answers, line ${p.line}: ${p.message}`)
     }
   }
-  const values = displayed.values.length || answered ? [`${answered ? 'Values with these answers, if it runs now' : 'Values if it runs now'} (${context.now}):`, ...(answered ? ["Only <% %> tags and the note's name and folder are worked out; text that code adds with tR is not."] : []), ...displayed.values.map((v) => `- line ${v.line}: ${quote(v.code)} = ${quote(v.value)}`)] : []
+  const values = displayed.values.length || answered ? [`${answered ? 'Values with these answers, if it runs now' : 'Values if it runs now'} (${context.now}):`, ...(answered ? ["These are only the values, not the note: its title, sections and wording are the template's own text, so read the template before you write the note. Text that code adds with tR is not worked out."] : []), ...displayed.values.map((v) => `- line ${v.line}: ${quote(v.code)} = ${quote(v.value)}`)] : []
   if (!answered && numbered.length) values.push(`It asks the user for values (asks 1${numbered.length > 1 ? `-${numbered.length}` : ''}). To see what it writes with the user's answers, call check_template again with "answers": the answers in that order.`)
   if (inTemplates && /\btp\.file\.(?:title|folder|path)\b/.test(context.text)) values.push("Values that use the file name are not shown: they depend on the new note's name.")
   const fix = context.draft ? 'Fix these lines in the draft and check it again before saving.' : 'To fix the file, change these lines with replace_in_file, then check again.'
