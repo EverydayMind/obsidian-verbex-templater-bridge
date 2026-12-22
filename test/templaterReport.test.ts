@@ -6,6 +6,7 @@ import { readEnvironment } from '../src/templater/environment'
 import { overviewText } from '../src/templater/overview'
 import { describeAction, MAX_REPORT_CHARS, reportText } from '../src/templater/report'
 import { cursorStops } from '../src/templater/cursors'
+import { checkTemplate } from '../src/templater/check'
 import { checkTemplateTool, ToolError, type ToolPorts } from '../src/templater/tools'
 import type { MomentFactory } from '../src/templater/values'
 
@@ -368,5 +369,142 @@ describe('templater_overview', () => {
     const text = overviewText(setup(), many)
     expect(text.length).toBeLessThanOrEqual(6000)
     expect(text).toMatch(/\d+ more templates not shown\./)
+  })
+})
+
+
+it('reports the meeting example with and without answers', () => {
+  const text = `<%*
+const name = await tp.system.prompt("회의명");
+const kind = await tp.system.suggester(["정례", "수시", "간담회"], ["정례", "수시", "간담회"], false, "회의 종류");
+const day = await tp.system.prompt("회의 날짜(YYYY-MM-DD)", tp.date.now("YYYY-MM-DD"));
+await tp.file.move("20 회의/" + day + " " + name);
+-%>
+---
+date: <% day %>
+kind: <% kind %>
+---
+# <% name %>
+> - 일시: <% moment(day).format("YYYY년 M월 D일 (ddd)") %>
+- [ ] 내용 📅 <% moment(day).add(7, "days").format("YYYY-MM-DD") %>`
+  moment.locale('ko')
+  const factory = moment as unknown as MomentFactory
+  const now = Object.assign(() => moment('2026-12-22T09:00:00'), { duration: moment.duration }) as unknown as MomentFactory
+  const env = { notePath: 'Templates/meeting.md', titleKnown: false, now, moment: factory }
+  const context = { path: 'Templates/meeting.md', text, draft: false, saved: true, setup: { ...setup(), templatesFolder: 'Templates' }, now: '2026-12-22 09:00' }
+  const base = checkTemplate(text, env)
+  const answers = ['네온 수급 점검 회의', '수시', '2026-12-23']
+  const plain = reportText(base, context)
+  const filled = reportText(base, context, { answers, report: checkTemplate(text, env, answers) })
+  expect(plain).toContain('It asks the user for values (asks 1-3).')
+  expect(filled).toContain('2026년 12월 23일 (수)')
+  expect(filled).toContain('2026-12-30')
+  expect(filled).toContain('moves the note to "20 회의/2026-12-23 네온 수급 점검 회의"')
+})
+
+it('validates answers and keeps answer-dependent name errors out of template problems', async () => {
+  for (const answers of [[1], Array(21).fill('x'), ['x'.repeat(201)]]) {
+    expect((await failure({ path: 'new.md', text: '', answers })).code).toBe('INVALID_ARGUMENT')
+  }
+  expect((await failure({ path: entries.find(e => e.folder)!.path, answers: [] })).code).toBe('INVALID_ARGUMENT')
+  const text = '<%* const name = await tp.system.prompt("name"); await tp.file.rename(name); -%><% name %>'
+  const result = await run({ path: 'new.md', text, answers: ['a:b'] })
+  expect(result.text).toContain('No problems found by reading the code')
+  expect(result.text).toContain('With these answers, line 1:')
+  expect(result.text).toContain('answer 1 "a:b"')
+  expect(result.text).not.toContain('Problems:')
+  expect((await run({ path: 'new.md', text, answers: [] })).text).toContain('Not answered: ask 1')
+  expect((await run({ path: 'new.md', text, answers: ['a', 'b'] })).text).toContain('1 answer more than the template asks was not used.')
+})
+
+
+describe('answer review cases', () => {
+  it('keeps identical asks as three numbered rows and uses answers in order', async () => {
+    const text = '<%* const a = await tp.system.prompt("Name"); const b = await tp.system.prompt("Name"); const c = await tp.system.prompt("Date"); -%><% a %> <% b %> <% c %>'
+    const result = (await run({ path: 'new.md', text, answers: ['one', 'two', 'three'] })).text
+    for (const [i, answer] of ['one', 'two', 'three'].entries()) {
+      expect(result).toContain(`ask ${i + 1}: asks`)
+      expect(result).toContain(`: "${answer}"`)
+    }
+  })
+  it('does not number asks in conditions', () => {
+    const text = '<%* if (await tp.system.prompt("conditional")) {} const x = await tp.system.prompt("next"); %>'
+    const asks = checkTemplate(text, { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }).asks!
+    expect(asks.map(a => a.number)).toEqual([undefined, 1])
+    expect(asks[0].reason).toContain('inside a condition')
+  })
+  it('leaves unawaited prompts unknown and reports missing await', () => {
+    const text = '<%* const place = tp.system.prompt("place"); tR += place; %><% place %>'
+    const result = checkTemplate(text, { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }, ['Seoul'])
+    expect(result.asks?.[0]).toMatchObject({ reason: 'not waited for with await: not filled in from answers' })
+    expect(result.asks?.[0].number).toBeUndefined()
+    expect(result.values).toEqual([])
+    expect(result.problems.some(p => p.code === 'missing_await')).toBe(true)
+  })
+  it('uses an answer for a whole interpolation expression', () => {
+    const result = checkTemplate('<% tp.system.prompt("x") %>', { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }, ['hello'])
+    expect(result.values[0]?.value).toBe('hello')
+  })
+  it('leaves unknown suggester lists unresolved', () => {
+    const text = '<%* const x = await tp.system.suggester(tp.user.kinds(), tp.user.kinds()); %><% x %>'
+    const result = checkTemplate(text, { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }, ['x'])
+    expect(result.answerIssues?.join()).toContain('could not be worked out')
+    expect(result.values).toEqual([])
+  })
+  it('does not number multi suggesters', () => {
+    const result = checkTemplate('<%* await tp.system.multi_suggester(["x"], ["x"]); %>', { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }, ['x'])
+    expect(result.asks?.[0]).toMatchObject({ reason: 'several choices: not filled in' })
+    expect(result.asks?.[0].number).toBeUndefined()
+  })
+  it('warns about tag marks in answers', async () => {
+    expect((await run({ path: 'new.md', text: '<% tp.system.prompt("x") %>', answers: ['<% x'] })).text).toContain('Answer 1 contains Templater tag marks')
+  })
+  it('reports answer-only refused characters for rename and move', async () => {
+    const text = '<%*\nconst name = await tp.system.prompt("name");\nawait tp.file.rename(name);\nawait tp.file.move("folder/" + name);\n%>'
+    const result = (await run({ path: 'new.md', text, answers: ['예산: 1분기'] })).text
+    for (const line of [3, 4]) expect(result).toContain(`With these answers, line ${line}: the note name would contain ":", which a file name cannot contain, so it is refused. It comes from answer 1 "예산: 1분기".`)
+    expect(result).not.toContain('Problems:')
+    expect(result).not.toContain('replace_in_file')
+    expect(result).not.toContain('HHmm')
+  })
+  it('reports missing and extra answers with correct plurals', async () => {
+    const text = '<%* await tp.system.prompt("a"); await tp.system.prompt("b"); %>'
+    expect((await run({ path: 'new.md', text, answers: ['a'] })).text).toContain('Not answered: ask 2 (line 1).')
+    expect((await run({ path: 'new.md', text, answers: ['a', 'b', 'c'] })).text).toContain('1 answer more than the template asks was not used.')
+    expect((await run({ path: 'new.md', text, answers: ['a', 'b', 'c', 'd'] })).text).toContain('2 answers more than the template asks were not used.')
+  })
+  it('rejects invalid answer inputs and folder paths', async () => {
+    for (const answers of ['x', [1], Array(21).fill('x'), ['x'.repeat(201)]]) expect((await failure({ path: 'new.md', text: '', answers })).code).toBe('INVALID_ARGUMENT')
+    expect((await failure({ path: entries.find(e => e.folder)!.path, answers: [] })).code).toBe('INVALID_ARGUMENT')
+  })
+  it('preserves the old report for a template without asks', async () => {
+    const text = '<% 1 + 1 %>'
+    const context = { path: 'Templates/a.md', text, draft: false, saved: true, setup: { ...setup(), templatesFolder: 'Templates' }, now: 'now' }
+    expect(reportText(checkTemplate(text, { notePath: 'new.md', titleKnown: false, now: moment as unknown as MomentFactory, moment: moment as unknown as MomentFactory }), context)).toBe('Templates/a.md: 1 template command(s). No problems found by reading the code. The template was not run.\nValues if it runs now (now):\n- line 1: "1 + 1" = "2"')
+  })
+  it('reports unused answers for a template without tags', async () => {
+    const result = (await run({ path: 'new.md', text: 'plain', answers: ['x'] })).text
+    expect(result).toContain('There is no Templater code in it, so Templater has nothing to do here.\n1 answer more than the template asks was not used.')
+  })
+})
+
+
+describe('second answer report review', () => {
+  it('reports only newly refused filename characters', async () => {
+    const text = '<%* const name = await tp.system.prompt("name"); await tp.file.rename("10:00 " + name); %>'
+    const result = (await run({ path: 'new.md', text, answers: ['a/b'] })).text
+    expect(result).toContain('the note name would contain "/"')
+    expect(result).toContain('answer 1 "a/b"')
+  })
+  it('does not blame unrelated answers for filename characters', async () => {
+    const text = '<%* const note = await tp.system.prompt("Note"); const kind = await tp.system.suggester(["Work"], ["work:task"]); await tp.file.rename(kind); %>'
+    const result = (await run({ path: 'new.md', text, answers: ['ref: 1', 'Work'] })).text
+    expect(result).toContain('It comes from the answers.')
+    expect(result).not.toContain('It comes from answer 1')
+  })
+  it('matches actions by type and occurrence across passes', async () => {
+    const text = '<%* const name = await tp.system.prompt("name"); setTimeout(name, 0); await tp.file.rename(name); %>'
+    const result = (await run({ path: 'new.md', text, answers: ['Notes'] })).text
+    expect(result).toContain('renames the note to "Notes"')
   })
 })

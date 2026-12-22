@@ -11,7 +11,7 @@ It is a small provider for the agentinterop protocol (v1). It has no commands, n
 
 ## What it adds to Verbex
 
-- `check_template` (read-only): reads a template, a draft or every template in a folder and lists problems with line numbers: tags that are not closed, code errors, `tp.*` functions that do not exist, missing `await`, properties that would not start on the first line, file names that cannot be used. It also lists what the template would do (questions, renames, moves, network requests, changes to notes) and the values its date and file-name expressions give now.
+- `check_template` (read-only): reads a template, a draft or every template in a folder and lists problems with line numbers: tags that are not closed, code errors, `tp.*` functions that do not exist, missing `await`, properties that would not start on the first line, file names that cannot be used. It also lists what the template would do (questions, renames, moves, network requests, changes to notes) and the values its date and file-name expressions give now. Given the answers to the template's questions, it also gives the values and the note name that follow from them.
 - `templater_overview` (read-only): the template folder and the templates in it, the user script functions, whether Templater runs by itself on new notes, and the folder rules.
 - The **Obsidian Templater Guide** Skill (English and Korean): what to do for each kind of request, the tags, the `tp.*` functions, template examples and how you run a template in Obsidian.
 

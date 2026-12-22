@@ -230,3 +230,72 @@ describe('code that Templater 2.27 ran', () => {
     expect(checkTemplate('<%* try { tR += 1 } finally { tR += nothere } %>', known).problems.map((p) => p.code)).toEqual(['unknown_name'])
   })
 })
+
+
+describe('answers', () => {
+  it('uses answers only at an await boundary and resolves aliases', () => {
+    const text = '<%* const { system } = tp; const a = await system.prompt("x"); const b = system.prompt("x"); if (true) await system.prompt("hidden"); -%><% a %><% b %><% tp.system.prompt("direct") %>'
+    const result = checkTemplate(text, env, ['first', 'second', 'third'])
+    expect(result.asks?.map(a => a.number)).toEqual([1, undefined, undefined, 2])
+    expect(result.values.map(v => v.value)).toEqual(['first', 'second'])
+  })
+  it('maps choices to values and refuses unknown or ambiguous choices', () => {
+    const template = (shown: string, values: string) => `<%* const x = await tp.system.suggester(${shown}, ${values}); -%><% x %>`
+    expect(checkTemplate(template('["A", "B"]', '["one", "two"]'), env, ['B']).values[0]?.value).toBe('two')
+    expect(checkTemplate(template('["A", "B"]', '["one", "two"]'), env, ['C']).answerIssues?.join()).toContain('not one of the choices')
+    expect(checkTemplate(template('["A", "A"]', '["one", "two"]'), env, ['A']).answerIssues?.join()).toContain('could not be worked out')
+    expect(checkTemplate(template('choices', '["one"]'), env, ['A']).answerIssues?.join()).toContain('could not be worked out')
+  })
+  it('does not work out invalid dates', () => {
+    const result = checkTemplate('<%* const day = await tp.system.prompt("day"); -%><% moment(day).format("YYYY") %>', env, ['not a date'])
+    expect(result.values).toEqual([])
+    expect(result.answerIssues?.join()).toContain('does not give a valid date')
+  })
+})
+
+
+describe('second answer review', () => {
+  it('uses the tag expression offsets for dynamic commands', () => {
+    const r = checkTemplate('<%* const a = await tp.system.prompt("x") %>\n<%+ await tp.system.prompt("y") %>', { ...env, titleKnown: false }, ['42', 'abc'])
+    expect(r.problems.find(p => p.code === 'dynamic_command')?.severity).toBe('warning')
+  })
+  it('does not show invalid reference dates with or without answers', () => {
+    const text = '<%* const d = await tp.system.prompt("date") %><% tp.date.now("YYYY-MM-DD", 7, d, "YYYY-MM-DD") %>'
+    expect(checkTemplate(text, env, ['bad']).values).toEqual([])
+    expect(checkTemplate('<% tp.date.now("YYYY", 7, "bad", "YYYY-MM-DD") %>', env).values).toEqual([])
+  })
+  it('identifies answers contained in invalid moment input', () => {
+    const r = checkTemplate('<%* const md = await tp.system.prompt("date") %><% moment("2026-" + md).format("YYYY") %>', env, ['99-99'])
+    expect(r.values).toEqual([])
+    expect(r.answerIssues).toContain('Answer 1 "99-99" does not give a valid date here ("2026-99-99"), so values that use it are not shown.')
+  })
+  it('preserves unrelated invalid moment values', () => {
+    const r = checkTemplate('<%* await tp.system.prompt("note") %><% moment("foo").format("YYYY") %>', env, ['note'])
+    expect(r.values[0]?.value).toBe('Invalid date')
+    expect(r.answerIssues).toEqual([])
+  })
+  it('matches numeric and boolean shown choices by text', () => {
+    const r = checkTemplate('<%* const x = await tp.system.suggester([1, 2], ["low", "high"]) %><% x %>', env, ['1'])
+    expect(r.values[0]?.value).toBe('low')
+  })
+  it('validates numbered suggesters in logical expressions', () => {
+    const r = checkTemplate('<%* const x = (await tp.system.suggester(["A", "B"], ["one", "two"])) || "one" %>', env, ['C'])
+    expect(r.answerIssues?.join()).toContain('not one of the choices')
+  })
+  it('validates numbered suggesters appended to output', () => {
+    const r = checkTemplate('<%* tR += await tp.system.suggester(["A", "B"], ["one", "two"]) %>', env, ['C'])
+    expect(r.answerIssues?.join()).toContain('not one of the choices')
+  })
+  it('numbers nested asks in execution order', () => {
+    const r = checkTemplate('<%* const t = await tp.system.prompt("Title", await tp.system.suggester(["A", "B"], ["A", "B"])) %><% t %>', env, ['A', 'Meeting'])
+    expect(r.values[0]?.value).toBe('Meeting')
+  })
+  it('does not number asks on the right of logical assignment', () => {
+    const r = checkTemplate('<%* let x; x ||= await tp.system.prompt("x"); x &&= await tp.system.prompt("y"); x ??= await tp.system.prompt("z") %>', env, ['a'])
+    expect(r.asks?.every(a => a.number === undefined)).toBe(true)
+  })
+  it('uses answers for optional chained calls in awaited and whole tag expressions', () => {
+    const r = checkTemplate('<%* const x = await tp.system?.prompt("x") %><% x %><% tp.system?.prompt("y") %>', env, ['one', 'two'])
+    expect(r.values.map(v => v.value)).toEqual(['one', 'two'])
+  })
+})

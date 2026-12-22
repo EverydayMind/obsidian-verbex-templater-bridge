@@ -91,11 +91,12 @@ function checkName(path: string, args: Node[], parent: Node | undefined, context
   action(other ? 'moves_other' : NAMES[path], known(index))
   if (parent?.type === 'ExpressionStatement') problem('not_awaited_change', 'warning', line, `${path} is not waited for, so the lines after it can run too early. Write await ${path}(...).`)
   const invalid = path === 'tp.file.rename' ? /[\\/:*?"<>|]/g : /[\\:*?"<>|]/g
-  const found = [...new Set(nameParts(args[index], env, vars).flatMap((part) => part.match(invalid) ?? []))]
+  const parts = nameParts(args[index], env, vars)
+  const found = [...new Set(parts.flatMap((part) => part.match(invalid) ?? []))]
   if (found.length) {
     const time = found.includes(':') ? ' For a time use the format HHmm instead of HH:mm.' : ''
     const folder = found.includes('/') ? ' To move the note to a folder use tp.file.move.' : ''
-    problem('bad_file_name', 'error', line, `A file name cannot contain ${found.join(' ')}, so this name is refused.${time}${folder}`)
+    problem('bad_file_name', 'error', line, `A file name cannot contain ${found.join(' ')}, so this name is refused.${time}${folder}`, found, parts.join(''))
   }
   const name = evaluate(args[index], env, vars)
   const last = typeof name === 'string' ? name : nameParts(args[index], env, vars).at(-1)

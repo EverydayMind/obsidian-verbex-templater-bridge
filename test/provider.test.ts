@@ -26,6 +26,10 @@ describe('describe()', () => {
     expect(a.tools).toHaveLength(0)
     expect(b.tools).toHaveLength(2)
   })
+  it('describes the bounded answers input', async () => {
+    const descriptor = await (runtimeFor(true).provider as Provider).describe()
+    expect(descriptor.tools[0]).toMatchObject({ inputSchema: { properties: { answers: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 200 } } } } })
+  })
 })
 
 describe('host-only members', () => {

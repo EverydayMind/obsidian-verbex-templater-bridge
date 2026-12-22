@@ -1,6 +1,8 @@
 import { parse } from 'acorn'
 import type { Tag } from './scan'
 
+export const TAG_EXPRESSION_OPEN = '(await ('
+
 export interface Node { type: string; start: number; end: number; [key: string]: unknown }
 export interface ProgramResult { ast?: Node; expressions: Map<Tag, Node>; errors: { code: string; line: number; message: string; offset: number }[]; map: number[] }
 
@@ -68,7 +70,7 @@ function rethrowTooDeep(error: unknown): void {
 
 /** Reads the code of a <% %> tag the way the engine embeds it. */
 function parseTagExpression(code: string): Node {
-  const program = parse(`(await (${code}))`, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true }) as unknown as { body: Node[] }
+  const program = parse(`${TAG_EXPRESSION_OPEN}${code}))`, { ecmaVersion: 'latest', allowAwaitOutsideFunction: true }) as unknown as { body: Node[] }
   const [statement] = program.body
   if (program.body.length !== 1 || statement.type !== 'ExpressionStatement') throw new Error('Not one expression')
   const root = statement.expression as Node

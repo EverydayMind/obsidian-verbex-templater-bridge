@@ -11,7 +11,7 @@ export interface MomentLike {
   format(format?: string): string
 }
 export interface MomentFactory { (input?: string, format?: string): MomentLike; duration(value: string): unknown }
-export interface ValueEnvironment { notePath: string; titleKnown: boolean; now: MomentFactory; moment: MomentFactory }
+export interface ValueEnvironment { notePath: string; titleKnown: boolean; now: MomentFactory; moment: MomentFactory; answerValue?: (node: Node, vars: Map<string, Value>) => Value; invalidDate?: (value: string) => boolean }
 export const unknownValue = Symbol('unknown')
 /** Longer texts are not worked out: joining a text with itself again and again would fill the memory. */
 const MAX_VALUE_CHARS = 2000
@@ -36,7 +36,8 @@ export function evaluate(node: Node | undefined, env: ValueEnvironment, vars: Ma
     const value = vars.get(String(node.name)) ?? unknownValue
     return typeof value === 'object' && value !== null ? value.clone() : value
   }
-  if (node.type === 'AwaitExpression') return evaluate(node.argument as Node, env, vars)
+  if (node.type === 'ChainExpression') return evaluate(node.expression as Node, env, vars)
+  if (node.type === 'AwaitExpression') { const value = env.answerValue?.(node.argument as Node, vars); return value === undefined || value === unknownValue ? evaluate(node.argument as Node, env, vars) : value }
   if (node.type === 'UnaryExpression' && (node.operator === '-' || node.operator === '+')) {
     const v = evaluate(node.argument as Node, env, vars)
     if (node.operator === '+' && (typeof v === 'string' || typeof v === 'number')) return Number(v)
@@ -75,11 +76,12 @@ export function evaluate(node: Node | undefined, env: ValueEnvironment, vars: Ma
     return args[0] === true ? folder : folder.split('/').pop() ?? ''
   }
   if (name === 'tp.file.path') return args[0] === true && env.titleKnown ? file : unknownValue
-  if (name === 'moment' && (args.length === 0 || typeof args[0] === 'string') && (args.length < 2 || typeof args[1] === 'string')) return (args.length ? env.moment(args[0] as string, args[1] as string | undefined) : env.now()).clone()
+  if (name === 'moment' && (args.length === 0 || typeof args[0] === 'string') && (args.length < 2 || typeof args[1] === 'string')) { const m = (args.length ? env.moment(args[0] as string, args[1] as string | undefined) : env.now()).clone(); if (!m.isValid() && typeof args[0] === 'string' && env.invalidDate?.(args[0])) return unknownValue; return m }
   if (name?.startsWith('tp.date.') && ['now', 'tomorrow', 'yesterday', 'weekday'].includes(name.slice(8))) {
     const format = typeof args[0] === 'string' ? args[0] : 'YYYY-MM-DD'
     const reference = args[2], referenceFormat = args[3]
     const m = (typeof reference === 'string' ? env.moment(reference, typeof referenceFormat === 'string' ? referenceFormat : undefined) : env.now()).clone()
+    if (!m.isValid()) return unknownValue
     const method = name.slice(8)
     if (method === 'weekday') { if (typeof args[1] !== 'number') return unknownValue; m.weekday(args[1]) }
     else {

@@ -29,19 +29,20 @@ const MAX_OUTSIDE_CHARS = 3000
 const MAX_NAMES_CHARS = 1000
 const EXAMPLE = '{"path":"Templates/Meeting.md"}'
 
-function parseArgs(args: unknown): { path: string; text?: string } {
+function parseArgs(args: unknown): { path: string; text?: string; answers?: string[] } {
   const reject = (message: string): never => {
     throw new ToolError('INVALID_ARGUMENT', `${message} Example: ${EXAMPLE}`)
   }
   if (!args || typeof args !== 'object' || Array.isArray(args)) return reject('path is required.')
-  const { path, text, ...rest } = args as Record<string, unknown>
+  const { path, text, answers, ...rest } = args as Record<string, unknown>
   const extra = Object.keys(rest)[0]
-  if (extra !== undefined) return reject(`Unknown argument ${quote(extra)}. Allowed: path, text.`)
+  if (extra !== undefined) return reject(`Unknown argument ${quote(extra)}. Allowed: path, text, answers.`)
   if (typeof path !== 'string' || !cleanPath(path) || path.length > 512) return reject('path must be the vault path of a .md file or a folder.')
   if (cleanPath(path).split('/').some((part) => part === '..' || part === '.')) return reject('path must not contain "." or ".." parts.')
   if (text !== undefined && typeof text !== 'string') return reject('text must be a string.')
   if (typeof text === 'string' && text.length > MAX_TEXT_CHARS) return reject('text is longer than 60,000 characters. Save the template and check it by path.')
-  return { path: cleanPath(path), text }
+  if (answers !== undefined && (!Array.isArray(answers) || answers.length > 20 || answers.some((a) => typeof a !== 'string' || a.length > 200))) return reject('answers must be an array of at most 20 strings, each at most 200 characters.')
+  return { path: cleanPath(path), text, answers: answers as string[] | undefined }
 }
 
 const linkTarget = (link: string) => link.replace(/^\[\[|\]\]$/g, '').split('|')[0].split('#')[0].split('^')[0].trim()
@@ -53,11 +54,12 @@ export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: un
   const path = found?.path ?? input.path
   const isMarkdown = /\.md$/i.test(path)
   if (!found && !(input.text !== undefined && isMarkdown)) throw notFound(path, files)
+  if (found?.folder && input.answers !== undefined) throw new ToolError('INVALID_ARGUMENT', `answers cannot be used with a folder. Example: ${EXAMPLE}`)
   if (found?.folder && input.text !== undefined) throw new ToolError('INVALID_ARGUMENT', 'text cannot be used with a folder. Give the path of the .md file the draft is for.')
   if (found && !found.folder && !isMarkdown) throw new ToolError('INVALID_ARGUMENT', `${quote(path)} is not a Markdown (.md) file or a folder.`)
 
   const now = ports.moment()
-  const check = (file: string, text: string): Report => {
+  const check = (file: string, text: string, answers?: string[]): Report => {
     const env = {
       notePath: file,
       now: ports.moment,
@@ -69,7 +71,7 @@ export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: un
       titleKnown: !isInside(file, setup.templatesFolder),
     }
     try {
-      return checkTemplate(text, env)
+      return checkTemplate(text, env, answers)
     } catch (error) {
       if (error instanceof RangeError) throw new ToolError('SOURCE_LIMIT', `The code in ${quote(file)} is nested too deeply to check.`)
       throw error
@@ -81,7 +83,7 @@ export async function checkTemplateTool(ports: ToolPorts, setup: Setup, args: un
   if (stopped()) throw cancelled()
   if (text.length > MAX_SOURCE_CHARS) throw new ToolError('SOURCE_LIMIT', `${quote(path)} is longer than 500,000 characters.`)
   const context = { path, text, draft: input.text !== undefined, saved: found !== undefined, setup, now: now.format('YYYY-MM-DD HH:mm') }
-  return { text: reportText(check(path, text), context), evidence: found ? [path] : [] }
+  return { text: reportText(check(path, text), context, input.answers === undefined ? undefined : { answers: input.answers, report: check(path, text, input.answers) }), evidence: found ? [path] : [] }
 }
 
 const cancelled = () => new ToolError('CANCELLED', 'The call was cancelled.')

@@ -4,7 +4,7 @@ import { collectBindings, isReference, walk } from './ast'
 import { inspectCall } from './calls'
 import { checkFrontmatter, ownProperties } from './frontmatter'
 import { quote } from './paths'
-import { buildProgram, type Node } from './program'
+import { buildProgram, TAG_EXPRESSION_OPEN, type Node } from './program'
 import { scanTemplate } from './scan'
 import { evaluate, memberPath, unknownValue, type ValueEnvironment } from './values'
 
@@ -15,10 +15,11 @@ export interface Environment extends ValueEnvironment {
   /** Whether a bare name exists where templates run. Without it undeclared names are not reported. */
   isGlobal?: (name: string) => boolean
 }
-export interface Problem { code: string; severity: 'error' | 'warning' | 'info'; line: number; snippet: string; message: string }
+export interface Problem { code: string; severity: 'error' | 'warning' | 'info'; line: number; snippet: string; message: string; refusedCharacters?: string[]; nameText?: string }
 export interface Action { type: string; line: number; [key: string]: unknown }
-export interface Report { problems: Problem[]; actions: Action[]; values: { line: number; code: string; value: string | number | boolean | null }[] }
-export type ProblemFn = (code: string, severity: Problem['severity'], line: number, message: string) => void
+export interface Ask { offset: number; line: number; number?: number; reason?: string; label?: string }
+export interface Report { asks?: Ask[]; answerIssues?: string[]; problems: Problem[]; actions: Action[]; values: { line: number; code: string; value: string | number | boolean | null }[] }
+export type ProblemFn = (code: string, severity: Problem['severity'], line: number, message: string, refusedCharacters?: string[], nameText?: string) => void
 
 const TEXT_OPERATORS = ['+', '==', '===', '!=', '!==', '<', '>', '<=', '>=']
 const FREE_MODULES = ['frontmatter', 'obsidian', 'app', 'user']
@@ -27,16 +28,16 @@ const ENGINE_NAMES = ['tp', 'app', 'moment', 'tR', 'arguments']
 const BARE_MODULES = ['date', 'file', 'system', 'frontmatter']
 const PROMISE_MEMBERS = ['then', 'catch', 'finally']
 
-export function checkTemplate(text: string, env: Environment): Report {
+export function checkTemplate(text: string, env: Environment, answers?: string[]): Report {
   const report: Report = { problems: [], actions: [], values: [] }
   const scan = scanTemplate(text)
   const lines = text.split(/\r?\n/)
   const seen = new Set<string>()
-  const problem: ProblemFn = (code, severity, line, message) => {
+  const problem: ProblemFn = (code, severity, line, message, refusedCharacters, nameText) => {
     const key = `${line} ${code} ${message}`
     if (seen.has(key)) return
     seen.add(key)
-    report.problems.push({ code, severity, line, snippet: (lines[line - 1] ?? '').trim().slice(0, 80), message })
+    report.problems.push({ code, severity, line, snippet: (lines[line - 1] ?? '').trim().slice(0, 80), message, ...(refusedCharacters ? { refusedCharacters, nameText } : {}) })
   }
   if (scan.unclosed) problem('unclosed_tag', 'error', scan.unclosed.line, 'This <% has no closing %>, so the whole template stops with an error. Add %> at the end of this tag.')
   const built = buildProgram(text, scan.tags)
@@ -58,10 +59,62 @@ export function checkTemplate(text: string, env: Environment): Report {
   for (const name of ['tp', 'moment', 'app']) if (declared.has(name)) vars.set(name, unknownValue)
   const { lineAt, inTag, source } = locator(text, scan.tags, built.map)
   const own = env.titleKnown ? new Set<string>() : ownProperties(text)
+  const asks: Ask[] = []
+  const askNodes = new Map<number, Node>()
+  const askPaths = new Map<number, string>()
+  const preAliases = new Aliases()
+  const offset = (node: Node) => built.map[node.start] ?? 0
+  walk(ast, (node, parents) => {
+    if (!inTag(node)) return
+    const isLocal = (name: string) => declared.has(name) && resolves(name, parents)
+    if (node.type === 'VariableDeclarator') preAliases.add(node.id as Node, node.init as Node | undefined, fixed, isLocal)
+    if (node.type !== 'CallExpression') return
+    const path = preAliases.path(node.callee as Node, isLocal)?.join('.')
+    if (!['tp.system.prompt', 'tp.system.suggester', 'tp.system.multi_suggester'].includes(path ?? '')) return
+    const controlled = parents.some((p, i) => /^(IfStatement|SwitchStatement|TryStatement|ForStatement|ForInStatement|ForOfStatement|WhileStatement|DoWhileStatement|FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ConditionalExpression)$/.test(p.type) || ((p.type === 'LogicalExpression' || (p.type === 'AssignmentExpression' && ['||=', '&&=', '??='].includes(String(p.operator)))) && (parents[i + 1] ?? node) === p.right))
+    const args = node.arguments as Node[]
+    const labelNode = path === 'tp.system.prompt' ? args[0] : args[3]
+    const ask: Ask = { offset: offset(node), line: lineAt(node), label: typeof labelNode?.value === 'string' ? labelNode.value : undefined }
+    if (path === 'tp.system.multi_suggester') ask.reason = 'several choices: not filled in'
+    else if (controlled) ask.reason = 'inside a condition, loop or function: not filled in from answers'
+    else if ((parents.at(-1)?.type === 'ChainExpression' ? parents.at(-2) : parents.at(-1))?.type !== 'AwaitExpression') ask.reason = 'not waited for with await: not filled in from answers'
+    else ask.number = 0
+    asks.push(ask)
+    askNodes.set(ask.offset, node)
+    askPaths.set(ask.offset, path!)
+  })
+  asks.filter((a) => a.number !== undefined).sort((a, b) => askNodes.get(a.offset)!.end - askNodes.get(b.offset)!.end).forEach((a, i) => { a.number = i + 1 })
+  report.asks = asks
+  const issues: string[] = []
+  report.answerIssues = issues
+  const answerAt = (position: number, varsAt: Map<string, ReturnType<typeof evaluate>>): ReturnType<typeof evaluate> => {
+    const ask = asks.find((a) => a.offset === position)
+    const node = askNodes.get(position)
+    if (!ask?.number || !node || !answers || ask.number > answers.length) return unknownValue
+    const answer = answers[ask.number - 1]
+    const path = askPaths.get(position)
+    if (path === 'tp.system.prompt') return answer
+    const args = node.arguments as Node[]
+    const list = (n: Node | undefined) => n?.type === 'ArrayExpression' ? (n.elements as Node[]).map((e) => evaluate(e, env, varsAt)) : undefined
+    const shown = list(args[0]), values = list(args[1])
+    if (shown && values && shown.length === values.length && !shown.includes(unknownValue) && !values.includes(unknownValue)) {
+      const matches = shown.map((v, i) => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') && String(v) === answer ? i : -1).filter((i) => i >= 0)
+      if (matches.length === 1) return values[matches[0]]
+      if (!matches.length) { issues.push(`Answer ${ask.number} ${quote(answer, 80)} is not one of the choices: ${shown.map((v) => quote(v)).join(', ')}.`); return unknownValue }
+    }
+    issues.push(`Answer ${ask.number} ${quote(answer, 80)}: its value could not be worked out.`)
+    return unknownValue
+  }
+  if (answers) env = { ...env, answerValue: (node, varsAt) => answerAt(offset(node.type === 'ChainExpression' ? node.expression as Node : node), varsAt), invalidDate: (value) => {
+    const matches = answers.flatMap((answer, index) => answer && value.includes(answer) ? [index] : [])
+    for (const index of matches) issues.push(`Answer ${index + 1} ${quote(answers[index], 80)} does not give a valid date here (${quote(value, 80)}), so values that use it are not shown.`)
+    return matches.length > 0
+  } }
 
   walk(ast, (node, parents) => {
     if (!inTag(node)) return
     const parent = parents.at(-1)
+    if (node.type === 'CallExpression' && asks.some((a) => a.offset === offset(node) && a.number !== undefined)) answerAt(offset(node), vars)
     const line = lineAt(node)
     const isLocal = (name: string) => declared.has(name) && resolves(name, parents)
     if (node.type === 'VariableDeclarator') aliases.add(node.id as Node, node.init as Node | undefined, fixed, isLocal)
@@ -74,7 +127,7 @@ export function checkTemplate(text: string, env: Environment): Report {
     }
     if (node.type === 'MemberExpression' && !declared.has('tp')) inspectMember(node, parents, line, env, own, problem)
     if (['CallExpression', 'NewExpression', 'ImportExpression'].includes(node.type)) {
-      inspectCall(node, parent, { env, vars, pathOf: (n) => aliases.path(n, isLocal), line, problem, source, action: (type, details = {}) => void report.actions.push({ type, line, ...details }) })
+      inspectCall(node, parent, { env, vars, pathOf: (n) => aliases.path(n, isLocal), line, problem, source, action: (type, details = {}) => void report.actions.push({ type, line, ...(type === 'asks' ? { ask: asks.find((a) => a.offset === offset(node)) } : {}), ...details }) })
     }
     if (node.type === 'Identifier' && isReference(node, parent)) {
       const name = String(node.name)
@@ -104,15 +157,18 @@ export function checkTemplate(text: string, env: Environment): Report {
   const failing = new Set(report.problems.filter((p) => ['unknown_name', 'unknown_global', 'used_before_set'].includes(p.code)).map((p) => p.line))
   for (const tag of scan.tags) {
     const expr = built.expressions.get(tag)
+    const expressionEnv = answers ? { ...env, answerValue: (node: Node, varsAt: Map<string, ReturnType<typeof evaluate>>) => answerAt(tag.codeOffset + (node.type === 'ChainExpression' ? (node.expression as Node).start : node.start) - TAG_EXPRESSION_OPEN.length, varsAt) } : env
     if (tag.dynamic && tag.kind === 'interpolation' && env.titleKnown) {
       problem('dynamic_command', 'info', tag.line, 'In a note, <%+ %> is calculated each time the note is shown in reading view. Templater no longer maintains this feature.')
     } else if (tag.dynamic && tag.kind === 'interpolation') {
-      const value = expr?.type === 'UnaryExpression' ? evaluate(expr.argument as Node, env, vars) : unknownValue
+      const value = expr?.type === 'UnaryExpression' ? evaluate(expr.argument as Node, expressionEnv, vars) : unknownValue
       const numeric = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value)))
       problem('dynamic_command', numeric ? 'info' : 'warning', tag.line, 'In a template <%+ %> does not stay as live code: it is calculated once, as a number, so a date or text becomes NaN. Remove the +.')
     }
     if (!expr || expr.type === 'Literal' || failing.has(tag.line)) continue
-    const value = evaluate(expr, env, vars)
+    const directNode = expr.type === 'ChainExpression' ? expr.expression as Node : expr
+    const direct = directNode.type === 'CallExpression' ? answerAt(tag.codeOffset + directNode.start - TAG_EXPRESSION_OPEN.length, vars) : unknownValue
+    const value = direct !== unknownValue ? direct : evaluate(expr, expressionEnv, vars)
     if (value !== unknownValue && (value === null || typeof value !== 'object')) report.values.push({ line: tag.line, code: tag.code.trim(), value })
   }
   return finish(report)
