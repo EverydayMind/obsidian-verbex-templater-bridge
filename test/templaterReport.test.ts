@@ -81,7 +81,7 @@ describe('cursor stops', () => {
     expect(result).toContain('What it does, its cursor stops and its values left out')
     expect(result).not.toContain('Cursor stops,')
   })
-  it('uses rendered values, conditional code and the previous tag for location', () => {
+  it('uses rendered values and lists conditional code separately', () => {
     const template = '<% tp.file.cursor(010) %> <% tp.file.cursor("2") %> <% tp.file.cursor(null) %> <% tp.file.cursor(1e-7) %> <% tp.file.cursor(+1) %> <% await tp.file.cursor(.5) %> <% tp.file.cursor(8) %>'
     const lines = cursorStops(template, true).join('\n')
     expect(lines).toContain('tp.file.cursor(8) (written tp.file.cursor(010))')
@@ -93,9 +93,28 @@ describe('cursor stops', () => {
     expect(lines.match(/\d+\. line 1 tp\.file\.cursor\(8\)/g)).toEqual(['5. line 1 tp.file.cursor(8)', '5. line 1 tp.file.cursor(8)'])
     const branch = '<%* tR += tp.file.cursor(3) %>|<%* if (false) { %>A<% tp.file.cursor(1) %><%* } else { %>B<% tp.file.cursor(1) %><%* } %>'
     const output = cursorStops(branch, true).join('\n')
-    expect(output.match(/only when that code runs/g)).toHaveLength(2)
+    expect(output).toContain('Marks inside a condition, loop or function (they are there only when, and as often as, that code runs, so their place in the order depends on it):')
+    expect(output).toContain('- line 1 tp.file.cursor(1): before any heading, after "|A"')
+    expect(output).toContain('- line 1 tp.file.cursor(1): before any heading, after "|AB"')
+    expect(output).not.toMatch(/\d+\. line 1 tp\.file\.cursor/)
     expect(output).toContain('Cursor marks made by code are not listed (line 1)')
     expect(cursorStops('<%* tR += "tp.file.cursor(3)" /* tp.file.include( */ %>', true)).toEqual([])
+  })
+  it('reports loop marks without numbering and limits the conditional list', () => {
+    const loop = '<%* for (let i=0; i<2; i++) { %><% tp.file.cursor() %><%* } %>'
+    for (const jump of [true, false, undefined]) {
+      const lines = cursorStops(loop, jump)
+      expect(lines).toContain('- line 1 tp.file.cursor(): before any heading')
+      expect(lines.join('\n')).not.toContain('Cursor stops,')
+      expect(lines.join('\n')).toContain('the first mark')
+    }
+    expect(cursorStops(`<%* if (true) { %>${'<% tp.file.cursor() %>'.repeat(8)}<%* } %>`, true)).toContain('- and 2 more')
+  })
+  it('ignores code in locations and truncates written expressions', () => {
+    expect(cursorStops('<%* /*\n# Comment\n*/ %>\n<% tp.file.cursor(1) %>', true).join('\n')).toContain('before any heading')
+    expect(cursorStops('Label <%* %><% tp.file.cursor(1) %>', true).join('\n')).toContain('after "Label"')
+    const written = `tp.file.cursor(${' '.repeat(200)}1)`
+    expect(cursorStops(`<% ${written} %>`, true).join('\n')).toContain(`(written ${written.slice(0, 60)}…)`)
   })
   it('describes locations, includes, errors and name selection', () => {
     const text = '<%* const a = 1 -%>\n---\nx: 1\n# comment\n---\n```inline```\n# Heading <% tp.file.cursor(1) %>\n' + 'x'.repeat(45) + '<% tp.file.cursor(2) %> between <% tp.file.cursor(3) %>\n<% await tp.file.include("[[x]]") %>'
@@ -103,14 +122,15 @@ describe('cursor stops', () => {
     expect(output).toContain('on the heading line')
     expect(output).not.toContain('under "# comment"')
     expect(output).toContain(`after "…${'x'.repeat(40)}"`)
-    expect(output).toContain('after "between"')
+    expect(output).toContain(`after "…${'x'.repeat(32)} between"`)
     expect(output).toContain('Included templates can add cursor marks that are not listed.')
-    expect(output).toContain('Until the errors above are fixed')
-    expect(output).toContain('the file name is selected first')
+    expect(output).toContain('If one of the errors above stops the template, it places no cursor.')
+    const rename = ' With "Create new note from template" the file name is then selected for renaming, because "Jump to note content after creating note" is off.'
+    for (const jump of [true, false, undefined]) expect(cursorStops(text, jump, false).join('\n')).toContain(rename)
     for (const value of [true, undefined]) expect(cursorStops(text, true, value).join('\n')).not.toContain('file name is selected')
     const context = { path: 'x.md', text: '<% tp.file.cursor(1) %>', draft: false, saved: true, setup: setup(), now: 'now' }
     const report = { problems: [{ code: 'x', severity: 'error' as const, line: 1, snippet: '', message: 'error' }], actions: [], values: [] }
-    expect(reportText(report, context)).toContain('Until the errors above are fixed, the template stops with an error and places no cursor.')
+    expect(reportText(report, context)).toContain('If one of the errors above stops the template, it places no cursor.')
   })
 })
 

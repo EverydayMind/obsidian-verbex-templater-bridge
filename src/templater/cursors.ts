@@ -94,7 +94,7 @@ export function cursorStops(text: string, jump: Setup['jump'], jumpAfterName?: S
   let offset = 0
   text.split(/\n/).forEach((raw, index) => {
     const line = raw.replace(/\r$/, '')
-    if (!block || offset < block.index || offset > blockEnd) {
+    if ((!block || offset < block.index || offset > blockEnd) && !tags.some((tag) => tag.start <= offset && offset < tag.end)) {
       const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
       const marker = match?.[1]
       if (fence) {
@@ -106,8 +106,28 @@ export function cursorStops(text: string, jump: Setup['jump'], jumpAfterName?: S
     offset += raw.length + 1
   })
 
-  const remaining = [...marks].sort((a, b) => a.number - b.number)
+  const remaining = marks.filter((mark) => !mark.conditional).sort((a, b) => a.number - b.number)
+  const conditionalMarks = marks.filter((mark) => mark.conditional)
   const result: string[] = []
+  const describe = (mark: typeof marks[number]) => {
+    const start = text.lastIndexOf('\n', mark.tag.start - 1) + 1
+    let before = ''
+    let position = start
+    for (const tag of tags) {
+      if (tag.end <= start || tag.start >= mark.tag.start) continue
+      before += text.slice(position, Math.max(position, tag.start))
+      position = Math.min(tag.end, mark.tag.start)
+    }
+    before += text.slice(position, mark.tag.start)
+    before = before.replace(/ +/g, ' ').trim()
+    const short = before.length > 40 ? `…${before.slice(-40)}` : before
+    const above = headings[mark.tag.line - 1]
+    const location = headingLines.has(mark.tag.line) ? 'on the heading line' : above ? `under ${quote(above, 40)}` : 'before any heading'
+    const code = `tp.file.cursor(${mark.order})`
+    const written = mark.tag.code.trim().replace(/^await\s+/, '')
+    const shortWritten = written.length > 60 ? `${written.slice(0, 60)}…` : written
+    return `line ${mark.tag.line} ${code}${written === code ? '' : ` (written ${shortWritten})`}: ${location}${short ? `, after ${quote(short, 50)}` : ''}`
+  }
   let stop = 0
   while (remaining.length) {
     stop++
@@ -118,27 +138,23 @@ export function cursorStops(text: string, jump: Setup['jump'], jumpAfterName?: S
       for (let i = remaining.length - 1; i >= 0; i--) if (selected.has(remaining[i])) remaining.splice(i, 1)
     }
     for (const mark of group) {
-      const start = text.lastIndexOf('\n', mark.tag.start - 1) + 1
-      const previous = tags.filter((tag: Tag) => tag.end <= mark.tag.start && tag.end > start).at(-1)
-      const before = text.slice(previous?.end ?? start, mark.tag.start).trim()
-      const short = before.length > 40 ? `…${before.slice(-40)}` : before
-      const above = headings[mark.tag.line - 1]
-      const location = headingLines.has(mark.tag.line) ? 'on the heading line' : above ? `under ${quote(above, 40)}` : 'before any heading'
-      const code = `tp.file.cursor(${mark.order})`
-      const written = mark.tag.code.trim().replace(/^await\s+/, '')
-      result.push(`${stop}. line ${mark.tag.line} ${code}${written === code ? '' : ` (written ${written})`}: ${location}${short ? `, after ${quote(short, 50)}` : ''}${mark.conditional ? ', only when that code runs' : ''}`)
+      result.push(`${stop}. ${describe(mark)}`)
     }
   }
-  const setting = jump === true
-    ? `"Automatic jump to cursor" is on: after the template runs, the cursor goes to stop 1.${jumpAfterName === false ? ' With "Create new note from template" the file name is selected first, because "Jump to note content after creating note" is off.' : ''}`
+  const first = result.length ? 'stop 1' : 'the first mark'
+  const setting = (jump === true
+    ? `"Automatic jump to cursor" is on: after the template runs, the cursor goes to ${first}.`
     : jump === false
-      ? '"Automatic jump to cursor" is off: the marks stay in the new note as text until the user runs "Templater: Jump to next cursor location", which goes to stop 1 first.'
-      : 'Whether the cursor goes to stop 1 by itself depends on "Automatic jump to cursor", which could not be read.'
+      ? `"Automatic jump to cursor" is off: the marks stay in the new note as text until the user runs "Templater: Jump to next cursor location", which goes to ${first} first.`
+      : `Whether the cursor goes to ${first} by itself depends on "Automatic jump to cursor", which could not be read.`) +
+    (jumpAfterName === false ? ' With "Create new note from template" the file name is then selected for renaming, because "Jump to note content after creating note" is off.' : '')
   const uniqueLines = [...new Set(made)]
   return [
-    ...(marks.length ? ['Cursor stops, in the order Templater goes to them (lowest number first; marks with the same number get a cursor each at the same time):', ...result.slice(0, 12), ...(result.length > 12 ? [`- and ${result.length - 12} more`] : []), setting] : []),
+    ...(result.length ? ['Cursor stops, in the order Templater goes to them (lowest number first; marks with the same number get a cursor each at the same time):', ...result.slice(0, 12), ...(result.length > 12 ? [`- and ${result.length - 12} more`] : [])] : []),
+    ...(conditionalMarks.length ? ['Marks inside a condition, loop or function (they are there only when, and as often as, that code runs, so their place in the order depends on it):', ...conditionalMarks.slice(0, 6).map((mark) => `- ${describe(mark)}`), ...(conditionalMarks.length > 6 ? [`- and ${conditionalMarks.length - 6} more`] : [])] : []),
+    ...(marks.length ? [setting] : []),
     ...(uniqueLines.length ? [`Cursor marks made by code are not listed (${uniqueLines.slice(0, 6).map((line) => `line ${line}`).join(', ')}), so the real order can differ.`] : []),
     ...(include ? ['Included templates can add cursor marks that are not listed.'] : []),
-    ...(errors ? ['Until the errors above are fixed, the template stops with an error and places no cursor.'] : []),
+    ...(errors ? ['If one of the errors above stops the template, it places no cursor.'] : []),
   ]
 }
