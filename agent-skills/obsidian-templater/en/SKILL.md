@@ -9,15 +9,13 @@ preferred-tools:
 required-plugins: [verbex-templater-bridge, templater-obsidian]
 ---
 
-Use this Skill when the user wants to create, fix, check or understand a Templater template or `tp.*` syntax.
-
 ## What to do for each request
 
 | Request | What to do |
 |------|------|
 | Make a template | Save it as a **new file** in the template folder. Do not stop after showing the content in chat. If the name is taken, use another name. |
 | Fix a template or a note, fill in the values | Change only the wrong places of that file with `replace_in_file`. Showing the corrected text in chat is not fixing it. Leave correct lines and functions alone. |
-| Make a note from a template | Call `check_template` with that template's path. Copy the values listed under "Values if it runs now" exactly as written; do not work them out. Take the answers the template asks for from the request. Leave out the cursor marks (`tp.file.cursor`). Save an ordinary note without any code left in it, in the folder and with the file name the template sets. Say which values you used. |
+| Make a note from a template | Read the template with `read_file`, and call `check_template` with that template's path too. Follow the template's own title, sections, order and wording in the note. Take the answers the template asks for from the request, and work out the dates. But copy the values listed under "Values if it runs now" in the check result exactly as written; do not work them out. Leave out the cursor marks (`tp.file.cursor`). Save an ordinary note without any code left in it, in the folder and with the file name the template sets. Say which values you used. |
 | Check a template, is it safe to use? | Answer from the result of the check tool. Always report a template that sends a request to the internet, changes other notes or runs a command, also when its code has no mistakes. Do not change the file unless asked to fix it. |
 | Which templates are there?, how is it set up? | Answer from the present state in `templater_overview`. A list written in a note may be old. |
 | Change many notes at once | Template code can do it (`app.fileManager.processFrontMatter`, `app.vault.process`). First say that it is hard to undo, suggest one folder after a backup, and ask which folder and what to write. |
@@ -60,7 +58,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 | `await tp.file.rename("New name")` | Changes only the name. Do not add `.md`. A name cannot contain `\ / : * ? " < > \|`, so write a time as `HHmm` |
 | `await tp.file.move("Folder/New name")` | Moves and renames at once. Do not add `.md`. No separate `rename` is needed |
 | `await tp.file.include("[[Note]]")` | Inserts the content of another note or template. Write it with `[[ ]]` |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on both settings "Automatic jump to cursor" and "Jump to note content after creating note". With the second one off, the cursor starts in the file name |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on both settings "Automatic jump to cursor" and "Jump to note content after creating note" |
 | `await tp.system.prompt("Question", "Default")` | Asks for text |
 | `await tp.system.suggester(["Shown"], ["Inserted"])` | Lets the user pick from a list |
 | `await tp.system.clipboard()` | Clipboard content |
@@ -70,7 +68,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 
 Date formats: `YYYY` year, `MM` month, `DD` day, `ddd` short weekday, `dddd` weekday, `HH:mm` time, `GGGG-[W]WW` ISO week (2026-W52), `Q` quarter.
 
-Do not use `<%+ expression %>` in a template. It is computed once, as a number, when the note is made, so a date or text becomes `NaN`.
+Do not use `<%+ expression %>` in a template (it becomes `NaN` when the note is made).
 
 ## Example: ask, rename and move
 

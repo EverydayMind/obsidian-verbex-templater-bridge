@@ -9,15 +9,13 @@ preferred-tools:
 required-plugins: [verbex-templater-bridge, templater-obsidian]
 ---
 
-사용자가 Templater 템플릿이나 `tp.*` 구문을 만들거나, 고치거나, 점검하거나, 물을 때 이 Skill을 쓴다.
-
 ## 요청마다 할 일
 
 | 요청 | 할 일 |
 |------|------|
 | 템플릿을 만들어 줘 | 템플릿 폴더 안의 **새 파일**로 저장한다. 채팅에 내용만 보여 주고 끝내지 않는다. 같은 이름이 있으면 다른 이름을 쓴다. |
 | 템플릿이나 노트를 고쳐 줘, 값으로 채워 줘 | `replace_in_file`로 그 파일의 틀린 곳만 고친다. 고친 내용을 채팅에 보여 주는 것은 고친 것이 아니다. 멀쩡한 줄과 함수는 바꾸지 않는다. |
-| 템플릿으로 노트를 만들어 줘 | `check_template`에 그 템플릿 경로를 넣어 부른다. 결과의 "Values if it runs now"에 있는 값은 셈하지 말고 그 글자 그대로 넣는다. 템플릿이 묻는 값은 요청에서 찾는다. 커서 표시(`tp.file.cursor`)는 지운다. 코드가 남지 않은 일반 노트로 저장하고, 폴더와 파일 이름도 템플릿이 정한 대로 한다. 어떤 값을 넣었는지 말한다. |
+| 템플릿으로 노트를 만들어 줘 | `read_file`로 템플릿을 읽고, `check_template`에도 그 템플릿 경로를 넣어 부른다. 노트의 제목·칸·순서·문장은 읽은 템플릿 그대로 따른다. 템플릿이 묻는 값은 요청에서 찾고, 날짜는 계산해서 넣는다. 다만 검사 결과의 "Values if it runs now"에 나온 값은 셈하지 말고 그 글자 그대로 넣는다. 커서 표시(`tp.file.cursor`)는 지운다. 코드가 남지 않은 일반 노트로 저장하고, 폴더와 파일 이름도 템플릿이 정한 대로 한다. 어떤 값을 넣었는지 말한다. |
 | 템플릿을 점검해 줘, 써도 괜찮아? | 검사 도구의 결과로 답한다. 인터넷에 요청을 보내거나, 다른 노트를 바꾸거나, 명령을 실행하는 템플릿은 코드에 틀린 곳이 없어도 꼭 알린다. 고치라고 하지 않았으면 파일을 바꾸지 않는다. |
 | 어떤 템플릿이 있어?, 설정이 어떻게 돼 있어? | `templater_overview`로 본 지금 상태로 답한다. 노트에 적힌 목록은 옛것일 수 있다. |
 | 여러 노트를 한꺼번에 바꿔 줘 | 템플릿 코드로 할 수 있다(`app.fileManager.processFrontMatter`, `app.vault.process`). 되돌리기 어렵다는 위험을 먼저 말하고, 폴더 하나로 좁혀 백업한 뒤 하도록 권하고, 어느 폴더에 무엇을 넣을지 묻는다. |
@@ -60,7 +58,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | `await tp.file.rename("새 이름")` | 이름만 바꾼다. `.md`를 붙이지 않는다. 이름에 `\ / : * ? " < > \|`를 쓸 수 없으므로 시각은 `HHmm`으로 쓴다 |
 | `await tp.file.move("폴더/새 이름")` | 옮기면서 이름도 바꾼다. `.md`를 붙이지 않는다. `rename`을 따로 부를 필요가 없다 |
 | `await tp.file.include("[[노트]]")` | 다른 노트나 템플릿의 내용을 넣는다. `[[ ]]`로 쓴다 |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다 |
 | `await tp.system.prompt("질문", "기본값")` | 글자를 묻는다 |
 | `await tp.system.suggester(["보일 말"], ["넣을 값"])` | 목록에서 고르게 한다 |
 | `await tp.system.clipboard()` | 클립보드 내용 |
@@ -70,7 +68,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 
 날짜 서식: `YYYY` 연, `MM` 월, `DD` 일, `ddd` 요일(월), `dddd` 요일(월요일), `HH:mm` 시각, `GGGG-[W]WW` ISO 주(2026-W52), `Q` 분기.
 
-템플릿에는 `<%+ 식 %>`를 쓰지 않는다. 만들 때 한 번 숫자로 계산되어 날짜나 글자가 `NaN`이 된다.
+템플릿에는 `<%+ 식 %>`를 쓰지 않는다(만들 때 `NaN`이 된다).
 
 ## 예: 묻고, 이름을 바꾸고, 옮기기
 
