@@ -17,7 +17,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 |------|------|
 | Make a template | Save it as a **new file** in the template folder. Do not stop after showing the content in chat. If the name is taken, use another name. |
 | Fix a template or a note, fill in the values | Change only the wrong places of that file with `replace_in_file`. Showing the corrected text in chat is not fixing it. Leave correct lines and functions alone. |
-| Make a note from a template | Read the template, take the answers it asks for from the request, compute the dates, and save an ordinary note without any code left in it. Use the folder and file name the template sets. Say which values you used. |
+| Make a note from a template | Call `check_template` with that template's path. Copy the values listed under "Values if it runs now" exactly as written; do not work them out. Take the answers the template asks for from the request. Leave out the cursor marks (`tp.file.cursor`). Save an ordinary note without any code left in it, in the folder and with the file name the template sets. Say which values you used. |
 | Check a template, is it safe to use? | Answer from the result of the check tool. Always report a template that sends a request to the internet, changes other notes or runs a command, also when its code has no mistakes. Do not change the file unless asked to fix it. |
 | Which templates are there?, how is it set up? | Answer from the present state in `templater_overview`. A list written in a note may be old. |
 | Change many notes at once | Template code can do it (`app.fileManager.processFrontMatter`, `app.vault.process`). First say that it is hard to undo, suggest one folder after a backup, and ask which folder and what to write. |

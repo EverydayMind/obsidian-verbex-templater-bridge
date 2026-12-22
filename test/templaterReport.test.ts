@@ -36,6 +36,12 @@ const run = (args: unknown, over: Partial<ToolPorts> = {}) => checkTemplateTool(
 const failure = async (args: unknown) => { try { await run(args) } catch (error) { return error as ToolError } throw new Error('expected an error') }
 
 describe('cursor stops', () => {
+  it('omits cursor marks when writing a note without Templater', () => {
+    const guidance = 'A note you write from this template yourself, without Templater (for example with write_file), gets no cursor marks: leave them out of it.'
+    expect(cursorStops('<% tp.file.cursor(1) %>', true)).toContain(guidance)
+    expect(cursorStops('<% tp.file.cursor(n) %>', true)).toContain(guidance)
+    expect(cursorStops('No cursor marks', true)).not.toContain(guidance)
+  })
   it('says nothing about cursors in a template without cursor marks', () => {
     expect(cursorStops('<% await tp.file.include("[[머리말]]") %>\n본문', true, true, true)).toEqual([])
     expect(cursorStops('<% await tp.file.include("[[머리말]]") %>\n<% tp.file.cursor(1) %>', true, true, false)).toContain('Included templates can add cursor marks that are not listed.')
@@ -49,13 +55,14 @@ describe('cursor stops', () => {
       '2. line 16 tp.file.cursor(1): under "## 2. 면담 요지"',
       '3. line 19 tp.file.cursor(2): under "## 3. 후속 조치"',
       '"Automatic jump to cursor" is on: after the template runs, the cursor goes to stop 1.',
+      'A note you write from this template yourself, without Templater (for example with write_file), gets no cursor marks: leave them out of it.',
     ].join('\n'))
-    expect(cursorStops(template, false).at(-1)).toBe('"Automatic jump to cursor" is off: the marks stay in the new note as text until the user runs "Templater: Jump to next cursor location", which goes to stop 1 first.')
-    expect(cursorStops(template, undefined).at(-1)).toBe('Whether the cursor goes to stop 1 by itself depends on "Automatic jump to cursor", which could not be read.')
+    expect(cursorStops(template, false).at(-2)).toBe('"Automatic jump to cursor" is off: the marks stay in the new note as text until the user runs "Templater: Jump to next cursor location", which goes to stop 1 first.')
+    expect(cursorStops(template, undefined).at(-2)).toBe('Whether the cursor goes to stop 1 by itself depends on "Automatic jump to cursor", which could not be read.')
   })
   it('repeats the engine selection for empty, equal, negative and decimal orders', () => {
     const template = ['<% tp.file.cursor() %>', '<% tp.file.cursor(0) %>', '<% tp.file.cursor() %>', '<% tp.file.cursor(1) %>', '<% tp.file.cursor(1.0) %>', '<% tp.file.cursor(-2.5) %>', '<% tp.file.cursor(01) %>'].join('\n')
-    expect(cursorStops(template, true).slice(1, -1)).toEqual([
+    expect(cursorStops(template, true).slice(1, -2)).toEqual([
       '1. line 6 tp.file.cursor(-2.5): before any heading',
       '2. line 1 tp.file.cursor(): before any heading',
       '3. line 2 tp.file.cursor(0): before any heading',

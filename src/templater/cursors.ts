@@ -153,6 +153,7 @@ export function cursorStops(text: string, jump: Setup['jump'], jumpAfterName?: S
     ...(result.length ? ['Cursor stops, in the order Templater goes to them (lowest number first; marks with the same number get a cursor each at the same time):', ...result.slice(0, 12), ...(result.length > 12 ? [`- and ${result.length - 12} more`] : [])] : []),
     ...(conditionalMarks.length ? ['Marks inside a condition, loop or function (they are there only when, and as often as, that code runs, so their place in the order depends on it):', ...conditionalMarks.slice(0, 6).map((mark) => `- ${describe(mark)}`), ...(conditionalMarks.length > 6 ? [`- and ${conditionalMarks.length - 6} more`] : [])] : []),
     ...(marks.length ? [setting] : []),
+    'A note you write from this template yourself, without Templater (for example with write_file), gets no cursor marks: leave them out of it.',
     ...(uniqueLines.length ? [`Cursor marks made by code are not listed (${uniqueLines.slice(0, 6).map((line) => `line ${line}`).join(', ')}), so the real order can differ.`] : []),
     ...(include ? ['Included templates can add cursor marks that are not listed.'] : []),
     ...(errors ? ['If one of the errors above stops the template, it places no cursor.'] : []),
