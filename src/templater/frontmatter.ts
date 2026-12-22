@@ -7,7 +7,7 @@ const lineOf = (text: string, index: number) => 1 + (text.slice(0, index).match(
 type Block = { index: number; body: string }
 
 /** The first `---` block whose first filled line looks like a property. */
-function propertiesBlock(text: string): Block | undefined {
+export function propertiesBlock(text: string): Block | undefined {
   for (const match of text.matchAll(BLOCK)) {
     const first = match[1].split(/\r?\n/).find((line) => line.trim())?.trim() ?? ''
     if (/^[^\s:#][^\n:]*\s*:/.test(first)) return { index: match.index + (match[0].startsWith('\n') ? 1 : 0), body: match[1] }

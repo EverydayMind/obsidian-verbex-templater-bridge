@@ -120,10 +120,15 @@ describe('review regressions', () => {
     expect(codes('<% await tp.file.rename("a") %>')).not.toContain('move_with_extension')
   })
   it('detects empty tags and actions', () => {
-    expect(codes('<%%>')).toContain('expression_syntax')
+    expect(codes('<%%>')).toContain('empty_tag')
     expect(codes('<% 1 %>')).not.toContain('expression_syntax')
     expect(checkTemplate('<%* new XMLHttpRequest(); new WebSocket("x"); import("x") %>', env).actions.map(a => a.type)).toEqual(['network', 'network', 'unreadable_code'])
     expect(checkTemplate('<% 1 %>', env).actions).toEqual([])
+  })
+  it('warns for empty interpolations without stopping the program', () => {
+    const report = checkTemplate('앞 <% %> 뒤\n둘째 <%- %> 줄', env)
+    expect(report.problems.map((p) => [p.code, p.severity, p.message])).toEqual(Array.from({ length: 2 }, () => ['empty_tag', 'warning', 'This tag is empty: Templater writes the word "undefined" here. Write an expression in it or remove the tag.']))
+    expect(checkTemplate('<%* %>', env).problems).toEqual([])
   })
 })
 

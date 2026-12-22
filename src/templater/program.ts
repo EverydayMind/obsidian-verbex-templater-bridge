@@ -20,9 +20,10 @@ export function buildProgram(text: string, tags: Tag[]): ProgramResult {
     if (tag.openTrim === '_') literal = literal.replace(/\s+$/, '')
     append(`tR += ${JSON.stringify(literal)};\n`, pos)
     if (tag.kind === 'interpolation') {
+      const empty = !tag.code.trim()
       let valid = true
       try {
-        expressions.set(tag, parseTagExpression(tag.code))
+        if (!empty) expressions.set(tag, parseTagExpression(tag.code))
       } catch (error) {
         rethrowTooDeep(error)
         valid = false
@@ -30,7 +31,7 @@ export function buildProgram(text: string, tags: Tag[]): ProgramResult {
         errors.push({ code: 'expression_syntax', line: tag.line, offset: tag.start, message })
       }
       append('tR += (await (', tag.start)
-      append(valid ? tag.code : '0', tag.codeOffset, valid)
+      append(empty ? 'undefined' : valid ? tag.code : '0', tag.codeOffset, valid && !empty)
       append('));\n', tag.end)
     } else {
       append(tag.code, tag.codeOffset, true)

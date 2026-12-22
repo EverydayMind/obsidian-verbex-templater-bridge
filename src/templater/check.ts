@@ -41,6 +41,7 @@ export function checkTemplate(text: string, env: Environment): Report {
   if (scan.unclosed) problem('unclosed_tag', 'error', scan.unclosed.line, 'This <% has no closing %>, so the whole template stops with an error. Add %> at the end of this tag.')
   const built = buildProgram(text, scan.tags)
   for (const error of built.errors) problem(error.code, 'error', error.line, error.message)
+  for (const tag of scan.tags) if (tag.kind === 'interpolation' && !tag.code.trim()) problem('empty_tag', 'warning', tag.line, 'This tag is empty: Templater writes the word "undefined" here. Write an expression in it or remove the tag.')
   if (scan.tags.length) {
     lines.forEach((line, i) => {
       if (/\{\{(?:title|date|time)\}\}/.test(line)) problem('core_placeholder', 'info', i + 1, 'Templater leaves {{title}}, {{date}} and {{time}} as they are. Write <% tp.file.title %> or <% tp.date.now("YYYY-MM-DD") %>.')

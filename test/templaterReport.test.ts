@@ -36,6 +36,10 @@ const run = (args: unknown, over: Partial<ToolPorts> = {}) => checkTemplateTool(
 const failure = async (args: unknown) => { try { await run(args) } catch (error) { return error as ToolError } throw new Error('expected an error') }
 
 describe('cursor stops', () => {
+  it('says nothing about cursors in a template without cursor marks', () => {
+    expect(cursorStops('<% await tp.file.include("[[머리말]]") %>\n본문', true, true, true)).toEqual([])
+    expect(cursorStops('<% await tp.file.include("[[머리말]]") %>\n<% tp.file.cursor(1) %>', true, true, false)).toContain('Included templates can add cursor marks that are not listed.')
+  })
   it('reports the interview in jump order and explains each setting', () => {
     const template = ['# 회의', '', '', '', '', '', '', '', '', '## 1. 면담 개요', '', '- 대상: <% tp.file.cursor(0) %>', '', '', '## 2. 면담 요지', '<% tp.file.cursor(1) %>', '', '## 3. 후속 조치', '<% tp.file.cursor(2) %>'].join('\n')
     const lines = cursorStops(template, true)
@@ -57,14 +61,16 @@ describe('cursor stops', () => {
       '3. line 2 tp.file.cursor(0): before any heading',
       '4. line 3 tp.file.cursor(): before any heading',
       '5. line 4 tp.file.cursor(1): before any heading',
-      '5. line 5 tp.file.cursor(1.0): before any heading',
-      '5. line 7 tp.file.cursor(01): before any heading',
+      '5. line 5 tp.file.cursor(1) (written tp.file.cursor(1.0)): before any heading',
+      '5. line 7 tp.file.cursor(1) (written tp.file.cursor(01)): before any heading',
     ])
   })
   it('ignores other forms and headings in frontmatter and fenced blocks', () => {
-    const template = ['---', '# front', '---', '<% tp.file.cursor(0) %>', '# real', '```', '# hidden', '```', '~~~', '# hidden too', '~~~', '<%* tp.file.cursor(2) %>', '<%* tR += "tp.file.cursor(3)" %>', '<% tp.file.cursor(n) %>', '<%+ tp.file.cursor(4) %>', '<%- tp.file.cursor(5) -%>'].join('\n')
-    expect(cursorStops(template, true).slice(1, -1)).toEqual(['1. line 4 tp.file.cursor(0): before any heading', '2. line 16 tp.file.cursor(5): under "# real"'])
-    expect(cursorStops('<% tp.file.cursor(n) %>', true)).toEqual([])
+    const template = ['---', 'key: value', '# front', '---', '<% tp.file.cursor(0) %>', '# real', '```', '# hidden', '```', '~~~', '# hidden too', '~~~', '<%* tp.file.cursor(2) %>', '<%* tR += "tp.file.cursor(3)" %>', '<% tp.file.cursor(n) %>', '<%+ tp.file.cursor(4) %>', '<%- tp.file.cursor(5) -%>'].join('\n')
+    const lines = cursorStops(template, true)
+    expect(lines).toContain('1. line 5 tp.file.cursor(0): before any heading')
+    expect(lines).toContain('2. line 17 tp.file.cursor(5): under "# real"')
+    expect(cursorStops('<% tp.file.cursor(n) %>', true).join('\n')).toContain('made by code')
   })
   it('limits marks and drops them with actions in the length fallback', () => {
     const template = Array.from({ length: 14 }, (_, i) => `<% tp.file.cursor(${i}) %>`).join('\n')
@@ -72,8 +78,39 @@ describe('cursor stops', () => {
     const context = { path: 'x.md', text: template, draft: false, saved: true, setup: setup(), now: 'now' }
     const report = { problems: [], actions: Array.from({ length: 500 }, (_, i) => ({ type: 'unreadable_code', line: i + 1 })), values: [] }
     const result = reportText(report, context)
-    expect(result).toContain('What it does and its values left out')
+    expect(result).toContain('What it does, its cursor stops and its values left out')
     expect(result).not.toContain('Cursor stops,')
+  })
+  it('uses rendered values, conditional code and the previous tag for location', () => {
+    const template = '<% tp.file.cursor(010) %> <% tp.file.cursor("2") %> <% tp.file.cursor(null) %> <% tp.file.cursor(1e-7) %> <% tp.file.cursor(+1) %> <% await tp.file.cursor(.5) %> <% tp.file.cursor(8) %>'
+    const lines = cursorStops(template, true).join('\n')
+    expect(lines).toContain('tp.file.cursor(8) (written tp.file.cursor(010))')
+    expect(lines).toContain('tp.file.cursor(2) (written tp.file.cursor("2"))')
+    expect(lines).toContain('tp.file.cursor() (written tp.file.cursor(null))')
+    expect(lines).toContain('tp.file.cursor(1) (written tp.file.cursor(+1))')
+    expect(lines).toContain('tp.file.cursor(0.5) (written tp.file.cursor(.5))')
+    expect(lines).not.toContain('1e-7')
+    expect(lines.match(/\d+\. line 1 tp\.file\.cursor\(8\)/g)).toEqual(['5. line 1 tp.file.cursor(8)', '5. line 1 tp.file.cursor(8)'])
+    const branch = '<%* tR += tp.file.cursor(3) %>|<%* if (false) { %>A<% tp.file.cursor(1) %><%* } else { %>B<% tp.file.cursor(1) %><%* } %>'
+    const output = cursorStops(branch, true).join('\n')
+    expect(output.match(/only when that code runs/g)).toHaveLength(2)
+    expect(output).toContain('Cursor marks made by code are not listed (line 1)')
+    expect(cursorStops('<%* tR += "tp.file.cursor(3)" /* tp.file.include( */ %>', true)).toEqual([])
+  })
+  it('describes locations, includes, errors and name selection', () => {
+    const text = '<%* const a = 1 -%>\n---\nx: 1\n# comment\n---\n```inline```\n# Heading <% tp.file.cursor(1) %>\n' + 'x'.repeat(45) + '<% tp.file.cursor(2) %> between <% tp.file.cursor(3) %>\n<% await tp.file.include("[[x]]") %>'
+    const output = cursorStops(text, true, false, true).join('\n')
+    expect(output).toContain('on the heading line')
+    expect(output).not.toContain('under "# comment"')
+    expect(output).toContain(`after "…${'x'.repeat(40)}"`)
+    expect(output).toContain('after "between"')
+    expect(output).toContain('Included templates can add cursor marks that are not listed.')
+    expect(output).toContain('Until the errors above are fixed')
+    expect(output).toContain('the file name is selected first')
+    for (const value of [true, undefined]) expect(cursorStops(text, true, value).join('\n')).not.toContain('file name is selected')
+    const context = { path: 'x.md', text: '<% tp.file.cursor(1) %>', draft: false, saved: true, setup: setup(), now: 'now' }
+    const report = { problems: [{ code: 'x', severity: 'error' as const, line: 1, snippet: '', message: 'error' }], actions: [], values: [] }
+    expect(reportText(report, context)).toContain('Until the errors above are fixed, the template stops with an error and places no cursor.')
   })
 })
 
@@ -241,6 +278,13 @@ describe('check_template', () => {
 })
 
 describe('templater_overview', () => {
+  it('mentions excluded folders only when automatic creation applies', () => {
+    const withExcluded = overviewText(setup({ trigger_on_file_creation: true }), entries)
+    expect(withExcluded).toContain('is run the moment it is created, unless it is in an excluded folder below, also a note you create;')
+    const without = overviewText(setup({ trigger_on_file_creation: true }, { ignore_folders_on_creation: [] }), entries)
+    expect(without).toContain('is run the moment it is created, also a note you create;')
+    expect(overviewText(setup({ trigger_on_file_creation: false }), entries)).not.toContain('is run the moment it is created')
+  })
   it('shows the folder, functions, rules and template names, never command text or note content', () => {
     reads.length = 0
     const text = overviewText(setup({ trigger_on_file_creation: true, enable_system_commands: true }), entries)

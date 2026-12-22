@@ -60,7 +60,7 @@ Use this Skill when the user wants to create, fix, check or understand a Templat
 | `await tp.file.rename("New name")` | Changes only the name. Do not add `.md`. A name cannot contain `\ / : * ? " < > \|`, so write a time as `HHmm` |
 | `await tp.file.move("Folder/New name")` | Moves and renames at once. Do not add `.md`. No separate `rename` is needed |
 | `await tp.file.include("[[Note]]")` | Inserts the content of another note or template. Write it with `[[ ]]` |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The lowest number comes first (0 before 1). The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on both settings "Automatic jump to cursor" and "Jump to note content after creating note". With the second one off, the cursor starts in the file name |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | Where the cursor goes afterwards. Use them inside `<% %>`. The next place is reached with the command "Templater: Jump to next cursor location", not with Tab. To place the cursor right after creation, turn on both settings "Automatic jump to cursor" and "Jump to note content after creating note". With the second one off, the cursor starts in the file name |
 | `await tp.system.prompt("Question", "Default")` | Asks for text |
 | `await tp.system.suggester(["Shown"], ["Inserted"])` | Lets the user pick from a list |
 | `await tp.system.clipboard()` | Clipboard content |

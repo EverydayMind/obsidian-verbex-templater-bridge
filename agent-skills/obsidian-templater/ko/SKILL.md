@@ -60,7 +60,7 @@ required-plugins: [verbex-templater-bridge, templater-obsidian]
 | `await tp.file.rename("새 이름")` | 이름만 바꾼다. `.md`를 붙이지 않는다. 이름에 `\ / : * ? " < > \|`를 쓸 수 없으므로 시각은 `HHmm`으로 쓴다 |
 | `await tp.file.move("폴더/새 이름")` | 옮기면서 이름도 바꾼다. `.md`를 붙이지 않는다. `rename`을 따로 부를 필요가 없다 |
 | `await tp.file.include("[[노트]]")` | 다른 노트나 템플릿의 내용을 넣는다. `[[ ]]`로 쓴다 |
-| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 번호가 가장 작은 자리로 먼저 간다(0이 1보다 먼저). 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
+| `tp.file.cursor(1)`, `tp.file.cursor(2)` | 만든 뒤 커서가 놓일 자리. `<% %>` 안에 쓴다. 다음 자리로는 Tab이 아니라 명령 "Templater: Jump to next cursor location"으로 넘어간다. 만든 직후 커서가 저절로 가게 하려면 설정 "Automatic jump to cursor"와 "Jump to note content after creating note"를 둘 다 켠다. 둘째가 꺼져 있으면 이름 칸에 먼저 선다 |
 | `await tp.system.prompt("질문", "기본값")` | 글자를 묻는다 |
 | `await tp.system.suggester(["보일 말"], ["넣을 값"])` | 목록에서 고르게 한다 |
 | `await tp.system.clipboard()` | 클립보드 내용 |

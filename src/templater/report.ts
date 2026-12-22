@@ -90,12 +90,12 @@ export function reportText(report: Report, context: ReportContext): string {
   const fix = context.draft ? 'Fix these lines in the draft and check it again before saving.' : 'To fix the file, change these lines with replace_in_file, then check again.'
   const end = problems.length ? [fix] : []
   const build = (...parts: string[][]) => [...sections, ...parts, end].flat().join('\n')
-  const cursors = cursorStops(context.text, setup.jump)
+  const cursors = cursorStops(context.text, setup.jump, setup.jumpAfterName, report.problems.some((p) => p.severity === 'error'))
   const full = build(actions, cursors, values)
   if (full.length <= MAX_REPORT_CHARS) return full
   const noValues = build(actions, cursors, ['(Values left out: the result is too long.)'])
   if (noValues.length <= MAX_REPORT_CHARS) return noValues
-  const noActions = build(['(What it does and its values left out: the result is too long.)'])
+  const noActions = build(['(What it does, its cursor stops and its values left out: the result is too long.)'])
   if (noActions.length <= MAX_REPORT_CHARS) return noActions
   return `${noActions.slice(0, MAX_REPORT_CHARS - 200).replace(/\n[^\n]*$/, '')}\n(More problems left out: the result is too long. Fix these first, then check again.)`
 }
